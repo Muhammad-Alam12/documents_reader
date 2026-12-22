@@ -932,7 +932,23 @@ class PdfLayout {
     required List<int> zoneOfRow,
     required List<String> labelOfRow,
   }) {
-    final boxes = layout.where((b) => !b.isFigure).toList();
+    var boxes = layout.where((b) => !b.isFigure).toList();
+    // A box mostly inside a bigger one (a list item inside its text block,
+    // a cell inside its table) is part of it: read with the bigger box so
+    // its lines keep their order. Titles stay their own zone.
+    double area(Rect r) => math.max(r.width, 0) * math.max(r.height, 0);
+    boxes = [
+      for (final b in boxes)
+        if (b.isTitle ||
+            !boxes.any(
+              (o) =>
+                  !identical(o, b) &&
+                  !o.isTitle &&
+                  area(o.r) > area(b.r) &&
+                  area(o.r.intersect(b.r)) >= area(b.r) * 0.8,
+            ))
+          b,
+    ];
     final zoneWords = List.generate(boxes.length, (_) => <PWord>[]);
     final orphans = <PWord>[];
     for (final w in words) {
@@ -1216,7 +1232,16 @@ class PdfLayout {
     }
     // The layout model marked it a title: a heading even when it is set in
     // the body size (Heading 4 = one level below the sized headings).
-    if (heading == 0 && headingHint > 0 && listKind == null && chars <= 200) {
+    // (Only for lines that look like a title too: bold or larger than the
+    // body; a plain body-size line the model calls a title stays text.)
+    final looksTitle =
+        lines.every((l) => l.every((w) => w.bold)) ||
+        (bodySize > 0 && size >= bodySize * 1.05);
+    if (heading == 0 &&
+        headingHint > 0 &&
+        looksTitle &&
+        listKind == null &&
+        chars <= 200) {
       heading = headingHint == 1 && bodySize > 0 && size < bodySize * 1.12
           ? 4
           : headingHint;

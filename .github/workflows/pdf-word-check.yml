@@ -1,0 +1,57 @@
+# PDF -> Word on a real Android emulator (debug x86_64 build, API 34):
+# converts sample PDFs (.github/scripts/make_pdf_word_samples.py), opens the
+# results, and pushes screenshots, UI text, the .docx files and the log to
+# the pdf-word-check branch.
+name: PDF to Word device check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - name: Build debug APK (x86_64)
+        run: |
+          flutter pub get
+          test -f config/dart_defines.json || cp config/dart_defines.example.json config/dart_defines.json
+          flutter build apk --debug --target-platform android-x64 --dart-define-from-file=config/dart_defines.json
+          ls -l build/app/outputs/flutter-apk/
+      - name: Sample PDFs
+        run: python3 -m pip install --quiet reportlab pymupdf && python3 .github/scripts/make_pdf_word_samples.py pdfs
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: adb install -r build/app/outputs/flutter-apk/app-debug.apk && bash .github/scripts/pdf_word_check.sh build/app/outputs/flutter-apk/app-debug.apk pdfs out
+      - name: Push results to pdf-word-check branch
+        if: always()
+        run: |
+          mkdir -p out && cp -r pdfs out/pdfs || true
+          cd out
+          git init -q -b pdf-word-check
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "PDF to Word check ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pdf-word-check
