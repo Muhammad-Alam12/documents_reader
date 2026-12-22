@@ -1,5 +1,23 @@
 # DocuAI — Report
 
+# v1.0.18
+
+PDF -> Word now goes through a free, open-source converter server first,
+with the on-device converter kept as the offline fallback.
+
+- `server/` (FastAPI, Docker): digital pages via **pdf2docx** (real
+  paragraphs, fonts, tables, images); scanned pages via **PaddleOCR
+  PP-StructureV3** (small Apache-2.0 layout/OCR/table models, ONNX Runtime
+  engine so it runs on x86 and ARM) and its Word export; mixed PDFs keep
+  page order (docxcompose merge). No paid API.
+- App: `RemotePdfWord` (`lib/app/services/convert/remote_pdf_word.dart`)
+  posts the PDF when `CONVERTER_URL` is set (dart define, optional
+  `CONVERTER_API_KEY`); any failure, timeout or offline -> existing
+  on-device layout path. Exact (picture) mode stays on-device.
+- Tested on the server: digital 1 page 0.3 s; scanned 1 page 24 s
+  (headings + 3x3 table recovered); mixed 2 pages 17 s; peak RAM ~2.5 GB.
+- Not run: Flutter build/tests (no Flutter SDK in the build sandbox).
+
 # v1.0.17
 
 One fix: headings converted to Word keep their original look and are real

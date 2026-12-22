@@ -2,6 +2,8 @@
   "GROQ_API_KEY": "paste-your-groq-key-here",
   "GROQ_MODEL": "openai/gpt-oss-120b",
   "GROQ_VISION_MODEL": "qwen/qwen3.8-27b",
+  "CONVERTER_URL": "",
+  "CONVERTER_API_KEY": "",
   "ADS_ENABLED": "true",
   "ADS_CONFIG_URL": "",
   "ADMOB_ANDROID_APP_ID": "ca-app-pub-3940256099942544~3347511713",

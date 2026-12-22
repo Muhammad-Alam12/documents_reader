@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/config/env.dart';
 import '../core/constants/app_constants.dart';
 import 'office/sheet_model.dart';
 import 'office/slide_model.dart';
@@ -16,6 +17,7 @@ import 'convert/image_pdf.dart';
 import 'convert/pdf_layout.dart';
 import 'convert/pdf_to_pptx.dart';
 import 'convert/pdf_to_xlsx.dart';
+import 'convert/remote_pdf_word.dart';
 import 'convert/rich/doc_fonts.dart';
 import 'convert/rich/markup_rich.dart';
 import 'convert/rich/rich_model.dart';
@@ -518,6 +520,22 @@ class ConverterService extends GetxService {
     void Function(String)? onProgress,
     void Function(double?)? onFraction,
   }) async {
+    // Best quality first: the converter server (pdf2docx + PaddleOCR
+    // PP-StructureV3) rebuilds real paragraphs, tables and OCRs scanned
+    // pages. Offline or failing -> the on-device layout converter below.
+    if (mode == PdfWordMode.layout && Env.isConverterConfigured) {
+      onProgress?.call('Converting on the DocuAI server…');
+      onFraction?.call(null);
+      final remote = await RemotePdfWord.convert(bytes, '$base.pdf');
+      if (remote != null) {
+        return ConvResult([
+          await _save(remote.bytes, '$base.docx'),
+        ], note: remote.ocrPages > 0
+            ? '${remote.ocrPages} scanned page${remote.ocrPages == 1 ? ' was' : 's were'} read with OCR; check names and numbers.'
+            : null);
+      }
+      Get.log('PDF -> Word: server unavailable, converting on the device');
+    }
     onProgress?.call('Reading the PDF layout…');
     onFraction?.call(null);
     final pages = await runInBackground(PdfLayout.extract, bytes);
