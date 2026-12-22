@@ -38,3 +38,7 @@
 -keep class androidx.startup.** { *; }
 -keep class * implements androidx.startup.Initializer { <init>(); }
 -dontwarn androidx.work.**
+
+# ONNX Runtime (flutter_onnxruntime): on-device layout model for PDF -> Word.
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

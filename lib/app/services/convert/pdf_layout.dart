@@ -7,6 +7,7 @@ import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 import '../office/docx_layout_writer.dart';
 import '../pdf_reader_service.dart' show openPdfDocument;
+import 'layout_model.dart';
 
 /// A word of a PDF page with its box (points, from the page's top-left).
 class PWord {
@@ -67,7 +68,17 @@ class PageJob {
   /// Body text size of the whole document (points; 0 = this page's), so
   /// headings can be told by size.
   final double bodySize;
-  const PageJob(this.page, this.png, this.mode, {this.bodySize = 0});
+
+  /// Regions the on-device layout model (PP-DocLayout-S) found on the
+  /// page, in points; null when the model is not available.
+  final List<LBox>? layout;
+  const PageJob(
+    this.page,
+    this.png,
+    this.mode, {
+    this.bodySize = 0,
+    this.layout,
+  });
 }
 
 /// A region of the rendered page that is a picture, chart or drawing.
@@ -593,6 +604,16 @@ class PdfLayout {
         regs = const [];
       }
     }
+    final layout = job.layout ?? const <LBox>[];
+    if (layout.isNotEmpty) {
+      // The model's pictures replace the pixel rules' guesses; the thin
+      // rules (table borders, underlines) stay.
+      regs = [
+        ...regs.where((r) => r.thin),
+        for (final b in layout)
+          if (b.isFigure) Region(b.r),
+      ];
+    }
     final figures = regs.where((r) => !r.thin).toList();
     final figureArea = figures.fold<double>(
       0,
@@ -613,6 +634,7 @@ class PdfLayout {
       scale: scale,
       regions: regs,
       bodySize: job.bodySize,
+      layout: layout,
     );
   }
 
@@ -653,6 +675,7 @@ class PdfLayout {
     double scale = 0,
     List<Region> regions = const [],
     double bodySize = 0,
+    List<LBox> layout = const [],
   }) {
     final bg = raster == null ? 0xFFFFFF : _background(raster);
     // Pictures: crop them from the rendered page; words drawn inside a
@@ -732,7 +755,25 @@ class PdfLayout {
     final textLeft = ml, textRight = page.width - mr;
     final textW = math.max(textRight - textLeft, 20.0);
 
-    final allRows = rows(words);
+    // With the layout model: rows are read zone by zone in reading order
+    // (columns left to right), so two-column pages are not mixed line by
+    // line, and each row knows the zone (title, text, table...) it is in.
+    final zoneOfRow = <int>[];
+    final labelOfRow = <String>[];
+    final zoned = layout.isNotEmpty;
+    final allRows =
+        zoned
+            ? zonedRows(
+              words,
+              layout,
+              textLeft: textLeft,
+              textRight: textRight,
+              zoneOfRow: zoneOfRow,
+              labelOfRow: labelOfRow,
+            )
+            : rows(words);
+    bool inTable(int r) => zoned && labelOfRow[r] == 'table';
+    bool sameZone(int a, int b) => !zoned || zoneOfRow[a] == zoneOfRow[b];
     final rowCells = allRows.map(cells).toList();
 
     // Tables: runs of 2+ consecutive rows whose cells fall into the same
@@ -741,20 +782,38 @@ class PdfLayout {
     final tables = <(int, int, List<(double, double)>)>[];
     var i = 0;
     while (i < allRows.length) {
-      if (rowCells[i].length < 2) {
+      if (rowCells[i].length < 2 && !inTable(i)) {
         i++;
         continue;
       }
       var j = i + 1;
-      while (j < allRows.length && rowCells[j].length >= 2) {
+      while (j < allRows.length &&
+          sameZone(i, j) &&
+          (rowCells[j].length >= 2 || inTable(j))) {
         final prevB = _bounds(allRows[j - 1]);
         final curB = _bounds(allRows[j]);
-        if (curB.top - prevB.bottom > prevB.height * 2.5) break;
+        if (!inTable(j) && curB.top - prevB.bottom > prevB.height * 2.5) {
+          break;
+        }
         j++;
       }
       if (j - i >= 2) {
-        final bands = _columns([for (var k = i; k < j; k++) rowCells[k]]);
-        if (bands.length >= 2) {
+        // In a model table zone, rows with one cell (a merged header) are
+        // placed by position; outside one, the old rule needs 3 columns
+        // and 3 rows so two-column text is never turned into a table.
+        final multi = [
+          for (var k = i; k < j; k++)
+            if (rowCells[k].length >= 2) rowCells[k],
+        ];
+        final bands =
+            inTable(i)
+                ? (multi.length >= 2 ? _columns(multi) : const <(double, double)>[])
+                : _columns([for (var k = i; k < j; k++) rowCells[k]]);
+        final ok =
+            !zoned ||
+            inTable(i) ||
+            (bands.length >= 3 && j - i >= 3);
+        if (bands.length >= 2 && ok) {
           for (var k = i; k < j; k++) {
             tableOf[k] = tables.length;
           }
@@ -820,6 +879,7 @@ class PdfLayout {
       final lines = <List<PWord>>[allRows[ri]];
       var k = ri + 1;
       while (k < allRows.length && tableOf[k] < 0) {
+        if (!sameZone(k - 1, k)) break;
         if (!_continues(lines, allRows[k], textLeft, textRight)) break;
         lines.add(allRows[k]);
         k++;
@@ -833,6 +893,14 @@ class PdfLayout {
         textW: textW,
         cursor: cursor,
         pageRightMargin: mr,
+        headingHint:
+            !zoned
+                ? 0
+                : labelOfRow[ri] == 'doc_title'
+                ? 1
+                : labelOfRow[ri] == 'paragraph_title'
+                ? 4
+                : 0,
       );
       blocks.add(para.$1);
       cursor = para.$2;
@@ -849,6 +917,119 @@ class PdfLayout {
       blocks: blocks,
       images: images,
     );
+  }
+
+  /// Rows of [words] read zone by zone: every word goes to the smallest
+  /// model box holding its centre (words outside every box become one zone
+  /// per line), and zones are read in order: top to bottom, and side by
+  /// side zones column by column, left to right. Fills [zoneOfRow] and
+  /// [labelOfRow] with each returned row's zone and its label.
+  static List<List<PWord>> zonedRows(
+    List<PWord> words,
+    List<LBox> layout, {
+    required double textLeft,
+    required double textRight,
+    required List<int> zoneOfRow,
+    required List<String> labelOfRow,
+  }) {
+    final boxes = layout.where((b) => !b.isFigure).toList();
+    final zoneWords = List.generate(boxes.length, (_) => <PWord>[]);
+    final orphans = <PWord>[];
+    for (final w in words) {
+      var best = -1;
+      var bestArea = double.infinity;
+      for (var i = 0; i < boxes.length; i++) {
+        final r = boxes[i].r.inflate(2);
+        if (!r.contains(w.r.center)) continue;
+        final a = r.width * r.height;
+        if (a < bestArea) {
+          bestArea = a;
+          best = i;
+        }
+      }
+      if (best < 0) {
+        orphans.add(w);
+      } else {
+        zoneWords[best].add(w);
+      }
+    }
+    final zones = <(Rect, String, List<PWord>)>[
+      for (var i = 0; i < boxes.length; i++)
+        if (zoneWords[i].isNotEmpty)
+          (_bounds(zoneWords[i]), boxes[i].label, zoneWords[i]),
+      for (final row in rows(orphans)) (_bounds(row), 'text', row),
+    ];
+    final order = readingOrder(
+      [for (final z in zones) z.$1],
+      textLeft: textLeft,
+      textRight: textRight,
+    );
+    final out = <List<PWord>>[];
+    for (final zi in order) {
+      for (final row in rows(zones[zi].$3)) {
+        out.add(row);
+        zoneOfRow.add(zi);
+        labelOfRow.add(zones[zi].$2);
+      }
+    }
+    return out;
+  }
+
+  /// Reading order of zone boxes: wide zones (over 55% of the text width)
+  /// split the page into bands; inside a band, zones that overlap
+  /// horizontally form a column, columns go left to right and each column
+  /// top to bottom.
+  static List<int> readingOrder(
+    List<Rect> zones, {
+    required double textLeft,
+    required double textRight,
+  }) {
+    final width = math.max(textRight - textLeft, 1.0);
+    final byTop = List<int>.generate(zones.length, (i) => i)
+      ..sort((a, b) => zones[a].top.compareTo(zones[b].top));
+    final out = <int>[];
+    var band = <int>[];
+    void flush() {
+      if (band.isEmpty) return;
+      // Columns: union of zones whose x-ranges overlap.
+      final cols = <List<int>>[];
+      final sorted = [...band]
+        ..sort((a, b) => zones[a].left.compareTo(zones[b].left));
+      final colRight = <double>[];
+      for (final z in sorted) {
+        final r = zones[z];
+        var placed = false;
+        for (var c = 0; c < cols.length; c++) {
+          final overlap = math.min(colRight[c], r.right) - r.left;
+          if (overlap > math.min(r.width, 40) * 0.3) {
+            cols[c].add(z);
+            colRight[c] = math.max(colRight[c], r.right);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          cols.add([z]);
+          colRight.add(r.right);
+        }
+      }
+      for (final c in cols) {
+        c.sort((a, b) => zones[a].top.compareTo(zones[b].top));
+        out.addAll(c);
+      }
+      band = [];
+    }
+
+    for (final z in byTop) {
+      if (zones[z].width > width * 0.55) {
+        flush();
+        out.add(z);
+      } else {
+        band.add(z);
+      }
+    }
+    flush();
+    return out;
   }
 
   /// Column bands of table rows: the x-intervals cells cover, merged where
@@ -927,6 +1108,7 @@ class PdfLayout {
     required double textW,
     required double cursor,
     double pageRightMargin = 0,
+    int headingHint = 0,
   }) {
     final boxes = lines.map(_bounds).toList();
     final size = _median(lines.expand((l) => l).map((w) => w.size));
@@ -1031,6 +1213,13 @@ class PdfLayout {
       } else if (allBold && lines.length == 1 && chars <= 80 && ratio >= 0.95 && !RegExp(r'[.,;:]$').hasMatch(text)) {
         heading = 4;
       }
+    }
+    // The layout model marked it a title: a heading even when it is set in
+    // the body size (Heading 4 = one level below the sized headings).
+    if (heading == 0 && headingHint > 0 && listKind == null && chars <= 200) {
+      heading = headingHint == 1 && bodySize > 0 && size < bodySize * 1.12
+          ? 4
+          : headingHint;
     }
     // Word centres between the indents: shift them so the centre lands
     // where it was (the page's centre when the margins are uneven).

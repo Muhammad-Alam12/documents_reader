@@ -19,14 +19,4 @@ class Env {
   static const aiBaseUrl = 'https://api.groq.com/openai/v1/chat/completions';
 
   static bool get isAiConfigured => aiApiKey.isNotEmpty;
-
-  /// DocuAI converter server (server/ in this repo): free, open-source
-  /// PDF -> Word with pdf2docx and PaddleOCR PP-StructureV3. Empty = the
-  /// app converts on the device only.
-  static const converterUrl = String.fromEnvironment('CONVERTER_URL');
-
-  /// Optional shared key the server checks (its API_KEY env var).
-  static const converterKey = String.fromEnvironment('CONVERTER_API_KEY');
-
-  static bool get isConverterConfigured => converterUrl.isNotEmpty;
 }

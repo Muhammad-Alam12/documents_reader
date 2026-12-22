@@ -2,21 +2,46 @@
 
 # v1.0.18
 
-PDF -> Word now goes through a free, open-source converter server first,
-with the on-device converter kept as the offline fallback.
+PDF -> Word uses a free AI layout model **inside the app** (no server, no
+API key, works offline). Nothing else changed and no feature was removed.
 
-- `server/` (FastAPI, Docker): digital pages via **pdf2docx** (real
-  paragraphs, fonts, tables, images); scanned pages via **PaddleOCR
-  PP-StructureV3** (small Apache-2.0 layout/OCR/table models, ONNX Runtime
-  engine so it runs on x86 and ARM) and its Word export; mixed PDFs keep
-  page order (docxcompose merge). No paid API.
-- App: `RemotePdfWord` (`lib/app/services/convert/remote_pdf_word.dart`)
-  posts the PDF when `CONVERTER_URL` is set (dart define, optional
-  `CONVERTER_API_KEY`); any failure, timeout or offline -> existing
-  on-device layout path. Exact (picture) mode stays on-device.
-- Tested on the server: digital 1 page 0.3 s; scanned 1 page 24 s
-  (headings + 3x3 table recovered); mixed 2 pages 17 s; peak RAM ~2.5 GB.
-- Not run: Flutter build/tests (no Flutter SDK in the build sandbox).
+## On-device layout model
+- **PP-DocLayout-S** (PaddleOCR, Apache-2.0, 4.7 MB, 23 classes:
+  doc/paragraph titles, text, tables, images, charts, headers, footers,
+  formulas...) in `assets/models/pp_doclayout_s.onnx`, run with ONNX
+  Runtime (`flutter_onnxruntime`, MIT). About 45 ms a page on a laptop
+  CPU; loads once, lazily. If it can't load, the converter works as in
+  v1.0.17.
+- `convert/layout_model.dart`: input tensor (480x480, area-averaged
+  resize, ImageNet mean/std; matches the reference preprocessing, same
+  detections), decoding to boxes in PDF points.
+
+## What the model fixes in PDF -> Word (`PdfLayout.layoutPage`)
+- **Reading order / columns:** words are grouped by the model's zones and
+  read zone by zone (`zonedRows`, `readingOrder`): wide zones split the
+  page into bands, side-by-side zones are read column by column. Two-column
+  pages no longer mix lines from both columns.
+- **Tables:** rows in a model `table` zone become a Word table (a one-cell
+  header row is placed by position). Outside table zones the old rule
+  needs 3+ columns and 3+ rows, so aligned two-column text / label-value
+  lines are no longer turned into fake tables.
+- **Headings:** `doc_title` / `paragraph_title` zones are always their own
+  paragraph and a Word heading, even in the body size.
+- **Pictures:** model image/chart/seal boxes replace the pixel guesses
+  (table borders and underlines still come from the pixel rules).
+- **Scanned pages:** read with on-device ML Kit OCR (`convert/ocr_words.dart`)
+  and rebuilt as editable text with the same zones, instead of a picture.
+  The result note says how many pages were OCR'd.
+
+## Tests
+- New `test/v1018_layout_model_test.dart` (9 tests); full unit suite (all but journeys_test) passes: 250 tests: model file
+  size/sha256, input tensor, decoding real model rows, reading order,
+  two-column page, table zone, no fake table, model pictures.
+- Dart preprocessing checked against ONNX Runtime (Python) on
+  `styled.pdf`: same zones found (titles, text, image, table 0.78).
+- `flutter analyze`: no errors or warnings (Flutter 3.50.4).
+- The v1.0.18 converter-server attempt was removed: everything runs on the
+  phone.
 
 # v1.0.17
 

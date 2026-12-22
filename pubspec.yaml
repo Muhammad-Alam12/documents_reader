@@ -41,7 +41,9 @@ dependencies:
   cupertino_ui: any
   google_mobile_ads: ^9.2.0
   two_dimensional_scrollables: ^0.5.6
-  url_launcher: ^6.3.3          # Privacy Policy / Terms "Open in browser"
+  url_launcher: ^6.3.3
+  # On-device AI layout model (PP-DocLayout-S, assets/models) for PDF -> Word.
+  flutter_onnxruntime: ^1.10.0          # Privacy Policy / Terms "Open in browser"
 dev_dependencies:
   path_provider_platform_interface: any
   plugin_platform_interface: any
@@ -60,6 +62,7 @@ flutter:
     - assets/fonts/
     - assets/fonts/doc/
     - assets/legal/
+    - assets/models/pp_doclayout_s.onnx
   # Interface font: Plus Jakarta Sans (SIL OFL 1.1, assets/fonts/
   # plus_jakarta_sans/OFL.txt), bundled as static weights so nothing is
   # fetched at runtime. Static instances of the official variable font

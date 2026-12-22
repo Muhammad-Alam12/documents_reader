@@ -1,9 +1,0 @@
-fastapi==0.*
-uvicorn[standard]
-python-multipart
-pymupdf
-pdf2docx
-python-docx
-docxcompose
-onnxruntime
-paddleocr[doc-parser]==3.*

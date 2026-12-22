@@ -10,7 +10,3 @@ android/.gradle/
 android/local.properties
 
 # Local secrets (Gemini key)
-
-# Converter server
-server/__pycache__/
-server/.venv/
