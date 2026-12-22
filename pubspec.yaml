@@ -1,0 +1,79 @@
+name: docu_ai
+description: AI-powered PDF reader, document converter, scanner and manager for Android (AI by Groq).
+publish_to: 'none'
+version: 1.0.17+18
+
+environment:
+  sdk: '>=3.7.0 <4.0.0'
+  flutter: '>=3.29.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  get: ^4.7.2
+  get_storage: ^2.1.1
+  # PDF viewing, annotations, text extraction and editing (Syncfusion Community License is free
+  # for individuals / companies under $1M revenue; register at syncfusion.com).
+  syncfusion_flutter_pdfviewer: ^35.2.13
+  syncfusion_flutter_pdf: ^35.2.13
+  printing: ^5.14.2            # print + rasterise PDF pages (thumbnails, PDF->image, OCR of scans)
+  file_picker: ^13.4.1
+  path_provider: ^2.1.5
+  path: ^1.9.0
+  http: ^1.4.0
+  google_mlkit_text_recognition: ^1.0.3
+  google_mlkit_document_scanner: ^0.7.2
+  image_picker: ^1.1.2
+  image: ^4.5.4
+  share_plus: ^13.3.1
+  permission_handler: ^13.0.2
+  open_filex: ^5.0.0
+  archive: ^4.0.7
+  xml: ^7.0.1
+  csv: ^8.0.0
+  html: ^0.15.6
+  flutter_markdown_plus: ^1.0.3
+  signature: ^6.4.0
+  intl: ^0.20.2
+  uuid: ^4.5.1
+  crypto: ^3.0.6
+
+  cupertino_ui: any
+  google_mobile_ads: ^9.2.0
+  two_dimensional_scrollables: ^0.5.6
+  url_launcher: ^6.3.3          # Privacy Policy / Terms "Open in browser"
+dev_dependencies:
+  path_provider_platform_interface: any
+  plugin_platform_interface: any
+  file_picker_platform_interface: any
+  cross_file: any
+  image_picker_platform_interface: any
+  share_plus_platform_interface: any
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/fonts/
+    - assets/fonts/doc/
+    - assets/legal/
+  # Interface font: Plus Jakarta Sans (SIL OFL 1.1, assets/fonts/
+  # plus_jakarta_sans/OFL.txt), bundled as static weights so nothing is
+  # fetched at runtime. Static instances of the official variable font
+  # from github.com/google/fonts (ofl/plusjakartasans).
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-ExtraBold.ttf
+          weight: 800

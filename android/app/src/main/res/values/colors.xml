@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DocuAI "paper" token: the splash and window background, so the
+         native launch screen and the Flutter splash match (no white flash). -->
+    <color name="splash_background">#F7F7FB</color>
+</resources>

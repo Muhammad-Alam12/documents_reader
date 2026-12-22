@@ -1,0 +1,5 @@
+#include "Generated.xcconfig"
+
+// Google AdMob App ID (Info.plist GADApplicationIdentifier). Google's TEST
+// App ID by default: replace it with your own App ID before release.
+ADMOB_IOS_APP_ID=ca-app-pub-3940256099942544~1458002511

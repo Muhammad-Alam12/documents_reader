@@ -1,0 +1,131 @@
+# Installs a release APK on a real Android emulator (x86_64, KVM), launches
+# it, walks splash -> onboarding -> Home, opens every sample format (PDF,
+# compressed PDF, DOCX, XLSX, CSV, XLS, PPTX, PPT, TXT) through Import and
+# through VIEW/SEND intents, checks each renders, visits the other screens,
+# and fails on any miss or crash (.github/scripts/emulator_smoke.sh).
+#
+#   source=build       build the x86_64 release APK from this ref (same flags
+#                      as "Android release APK")
+#   source=apk-builds  test the APK currently on the apk-builds branch
+name: Emulator smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: build | apk-builds
+        default: build
+      api_levels:
+        description: JSON list of API levels
+        default: '[34, 30]'
+  # Also runs on pushes to fix/** and feature/** branches (a dispatch needs
+  # the file on the default branch first). Put [apk-builds] in the commit message to test the
+  # APK on the apk-builds branch instead of building one.
+  push:
+    branches: ['fix/**', 'feature/**']
+
+jobs:
+  # flutter analyze + the unit / widget tests (Linux, no emulator).
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - name: Tests
+        run: flutter test -r expanded
+
+
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SOURCE: ${{ inputs.source || (contains(github.event.head_commit.message, '[apk-builds]') && 'apk-builds' || 'build') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch APK from apk-builds
+        if: env.SOURCE == 'apk-builds'
+        run: |
+          git fetch --depth=1 origin apk-builds
+          mkdir -p out
+          git show origin/apk-builds:app-x86_64-release.apk > out/app-x86_64-release.apk
+      - uses: actions/setup-java@v4
+        if: env.SOURCE != 'apk-builds'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        if: env.SOURCE != 'apk-builds'
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Build release APK (same flags as the release workflow)
+        if: env.SOURCE != 'apk-builds'
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi --tree-shake-icons \
+            --target-platform android-x64 \
+            --dart-define-from-file=config/dart_defines.json \
+            --obfuscate --split-debug-info=build/symbols
+          mkdir -p out && cp build/app/outputs/flutter-apk/app-x86_64-release.apk out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-apk
+          path: out/app-x86_64-release.apk
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: env.SOURCE != 'apk-builds'
+        with:
+          name: smoke-symbols
+          path: build/symbols
+          retention-days: 14
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.api_levels || '[34, 30]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-apk
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Sample files
+        run: python3 -m pip install --quiet openpyxl python-pptx reportlab xlwt python-docx pikepdf pillow && python3 .github/scripts/make_samples.py out/samples
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: bash .github/scripts/emulator_smoke.sh out/app-x86_64-release.apk out/samples smoke-${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots-api${{ matrix.api }}
+          path: smoke-${{ matrix.api }}/*.png
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-logs-api${{ matrix.api }}
+          path: smoke-${{ matrix.api }}
+          retention-days: 14

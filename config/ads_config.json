@@ -1,0 +1,41 @@
+{
+  "enabled": true,
+  "placements": {
+    "banner_home": true,
+    "banner_documents": true,
+    "banner_scan": true,
+    "banner_assistant": true,
+    "banner_settings": true,
+    "banner_reader": true,
+    "banner_viewer": true,
+    "banner_scan_editor": true,
+    "banner_text_result": true,
+    "banner_translate": true,
+    "banner_summary": true,
+    "banner_chat": true,
+    "banner_tools": true,
+    "banner_folder": true,
+    "banner_ads_settings": true,
+    "interstitial_open_document": true,
+    "interstitial_import": true,
+    "interstitial_scan": true,
+    "interstitial_ocr": true,
+    "interstitial_summary": true,
+    "interstitial_translate": true,
+    "interstitial_chat_open": true,
+    "interstitial_chat_send": true,
+    "interstitial_tools": true,
+    "interstitial_export": true,
+    "interstitial_share": true,
+    "interstitial_onboarding": true,
+    "app_open_cold_start": true,
+    "app_open_resume": true
+  },
+  "interstitial_every": 3,
+  "interstitial_every_overrides": {
+    "interstitial_chat_send": 5,
+    "interstitial_open_document": 2
+  },
+  "interstitial_cooldown_seconds": 60,
+  "app_open_cooldown_seconds": 120
+}
