@@ -10,3 +10,4 @@ android/.gradle/
 android/local.properties
 
 # Local secrets (Gemini key)
+__pycache__/
