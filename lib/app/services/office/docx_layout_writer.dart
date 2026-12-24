@@ -144,6 +144,16 @@ class LTable extends LBlock {
 
 /// A picture at an absolute position on its page (points from the page's
 /// top-left corner).
+/// Side-by-side text columns on part of a page (v1.0.20), written as a
+/// continuous Word section with [widths].length columns, so two-column PDF
+/// pages stay two columns in Word. [gaps] are the spaces between columns.
+class LColumns extends LBlock {
+  final List<List<LBlock>> cols;
+  final List<double> widths;
+  final List<double> gaps;
+  const LColumns(this.cols, this.widths, this.gaps);
+}
+
 class LImage {
   final Uint8List bytes;
 
@@ -181,6 +191,19 @@ class LPage {
 
   /// True when the page was placed as a picture ("Keep exact look").
   final bool exact;
+
+  /// Every block, with the blocks inside columns in column order.
+  Iterable<LBlock> get flatBlocks sync* {
+    for (final b in blocks) {
+      if (b is LColumns) {
+        for (final c in b.cols) {
+          yield* c;
+        }
+      } else {
+        yield b;
+      }
+    }
+  }
 
   const LPage({
     required this.width,
@@ -249,7 +272,9 @@ class DocxLayoutWriter {
     if (hl != null) b.write('<w:highlight w:val="$hl"/>');
     if (r.underline) b.write('<w:u w:val="single"/>');
     if (r.highlight != null && hl == null) {
-      b.write('<w:shd w:val="clear" w:color="auto" w:fill="${_hex(r.highlight!)}"/>');
+      b.write(
+        '<w:shd w:val="clear" w:color="auto" w:fill="${_hex(r.highlight!)}"/>',
+      );
     }
     if (_rtl.hasMatch(r.text)) b.write('<w:rtl/>');
     b.write('</w:rPr>');
@@ -269,7 +294,8 @@ class DocxLayoutWriter {
     };
     for (final e in named.entries) {
       final v = e.value;
-      final d = (((c >> 16) & 0xFF) - ((v >> 16) & 0xFF)).abs() +
+      final d =
+          (((c >> 16) & 0xFF) - ((v >> 16) & 0xFF)).abs() +
           (((c >> 8) & 0xFF) - ((v >> 8) & 0xFF)).abs() +
           ((c & 0xFF) - (v & 0xFF)).abs();
       if (d < 60) return e.key;
@@ -302,7 +328,9 @@ class DocxLayoutWriter {
     }
     b.write('<w:widowControl w:val="0"/>');
     if (p.listKind != null && numId > 0) {
-      b.write('<w:numPr><w:ilvl w:val="${p.listLevel.clamp(0, 8)}"/><w:numId w:val="$numId"/></w:numPr>');
+      b.write(
+        '<w:numPr><w:ilvl w:val="${p.listLevel.clamp(0, 8)}"/><w:numId w:val="$numId"/></w:numPr>',
+      );
     }
     if (p.tabs.isNotEmpty) {
       b.write('<w:tabs>');
@@ -331,9 +359,16 @@ class DocxLayoutWriter {
 
   /// [level] overrides the paragraph's heading level (the document-wide
   /// level [headingLevels] gives it).
-  static String para(LPara p, {String anchors = '', int numId = 0, int? level}) {
+  static String para(
+    LPara p, {
+    String anchors = '',
+    int numId = 0,
+    int? level,
+  }) {
     final h = level ?? p.heading;
-    final b = StringBuffer('<w:p>${_pPr(p, numId: numId, level: level)}$anchors');
+    final b = StringBuffer(
+      '<w:p>${_pPr(p, numId: numId, level: level)}$anchors',
+    );
     for (final r in p.runs) {
       b.write(run(r, explicit: h > 0));
     }
@@ -394,16 +429,34 @@ class DocxLayoutWriter {
     return b.toString();
   }
 
-  static String _sectPr(LPage p, {required bool last}) {
+  static String _sectPr(
+    LPage p, {
+    required bool last,
+    String? type,
+    LColumns? cols,
+  }) {
     final w = tw(p.width), h = tw(p.height);
     final orient = p.width > p.height ? ' w:orient="landscape"' : '';
     int m(double v) => tw(v.clamp(0, 1584).toDouble());
-    return '<w:sectPr>${last ? '' : '<w:type w:val="nextPage"/>'}'
+    final t = type ?? (last ? null : 'nextPage');
+    final colXml =
+        cols == null
+            ? ''
+            : '<w:cols w:num="${cols.widths.length}" w:equalWidth="0">'
+                '${[for (var i = 0; i < cols.widths.length; i++) '<w:col w:w="${tw(cols.widths[i])}"${i < cols.gaps.length ? ' w:space="${tw(cols.gaps[i])}"' : ''}/>'].join()}'
+                '</w:cols>';
+    return '<w:sectPr>${t == null ? '' : '<w:type w:val="$t"/>'}'
         '<w:pgSz w:w="$w" w:h="$h"$orient/>'
         '<w:pgMar w:top="${m(p.marginTop)}" w:right="${m(p.marginRight)}" '
         'w:bottom="${m(p.marginBottom)}" w:left="${m(p.marginLeft)}" '
-        'w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
+        'w:header="0" w:footer="0" w:gutter="0"/>$colXml</w:sectPr>';
   }
+
+  /// A 1pt paragraph holding [inner] (a section end, a column break).
+  static String _tiny(String pPrExtra, [String runs = '']) =>
+      '<w:p><w:pPr><w:widowControl w:val="0"/><w:spacing w:before="0" '
+      'w:after="0" w:line="20" w:lineRule="exact"/>$pPrExtra</w:pPr>$runs'
+      '<w:r><w:rPr><w:sz w:val="2"/></w:rPr></w:r></w:p>';
 
   static const _nsA = 'http://schemas.openxmlformats.org/drawingml/2006/main';
   static const _nsPic =
@@ -463,7 +516,7 @@ class DocxLayoutWriter {
     final levels = headingLevels(pages);
     final fonts = <String>{};
     for (final p in pages) {
-      for (final bl in p.blocks) {
+      for (final bl in p.flatBlocks) {
         if (bl is LPara) {
           for (final r in bl.runs) {
             fonts.add(r.font);
@@ -497,7 +550,8 @@ class DocxLayoutWriter {
         anchors.write(run(LRun(p.hiddenText, hidden: true, size: 10)));
       }
       var anchored = anchors.isEmpty;
-      for (final bl in p.blocks) {
+      var sections = 0; // sections already ended on this page
+      void writeBlock(LBlock bl) {
         switch (bl) {
           case LPara para:
             body.write(
@@ -515,20 +569,53 @@ class DocxLayoutWriter {
               anchored = true;
             }
             body.write(table(t));
+          case LColumns c:
+            // End the one-column part above (it starts a new page when it
+            // is the page's first section), then the columns, then end
+            // the column section so the rest of the page is one column.
+            body.write(
+              _tiny(
+                _sectPr(
+                  p,
+                  last: false,
+                  type: sections == 0 ? 'nextPage' : 'continuous',
+                ),
+                anchored ? '' : anchors.toString(),
+              ),
+            );
+            anchored = true;
+            sections++;
+            for (var ci = 0; ci < c.cols.length; ci++) {
+              if (ci > 0) {
+                body.write(_tiny('', '<w:r><w:br w:type="column"/></w:r>'));
+              }
+              for (final b in c.cols[ci]) {
+                writeBlock(b);
+              }
+            }
+            body.write(
+              _tiny(_sectPr(p, last: false, type: 'continuous', cols: c)),
+            );
+            sections++;
         }
+      }
+
+      for (final bl in p.blocks) {
+        writeBlock(bl);
       }
       // The paragraph that ends the section (and holds the pictures when
       // the page has no paragraph of its own): 1pt high, so it never pushes
       // the page over.
+      final endType = sections > 0 ? 'continuous' : null;
       final pPr =
           '<w:pPr><w:widowControl w:val="0"/><w:spacing w:before="0" w:after="0" '
           'w:line="20" w:lineRule="exact"/>'
-          '${last ? '' : _sectPr(p, last: false)}</w:pPr>';
+          '${last ? '' : _sectPr(p, last: false, type: endType ?? 'nextPage')}</w:pPr>';
       body.write(
         '<w:p>$pPr${anchored ? '' : anchors.toString()}'
         '<w:r><w:rPr><w:sz w:val="2"/></w:rPr></w:r></w:p>',
       );
-      if (last) body.write(_sectPr(p, last: true));
+      if (last) body.write(_sectPr(p, last: true, type: endType));
     }
 
     final types = StringBuffer(
@@ -612,15 +699,17 @@ class DocxLayoutWriter {
     final out = Map<LPara, int>.identity();
     final heads = <LPara>[
       for (final p in pages)
-        for (final b in p.blocks)
+        for (final b in p.flatBlocks)
           if (b is LPara && b.heading > 0) b,
     ];
     if (heads.isEmpty) return out;
     double sizeOf(LPara p) => ((mainRun(p.runs)?.size ?? 11) * 2).round() / 2;
-    final sizes = {
-      for (final p in heads)
-        if (p.heading <= 3) sizeOf(p),
-    }.toList()..sort((a, b) => b.compareTo(a));
+    final sizes =
+        {
+            for (final p in heads)
+              if (p.heading <= 3) sizeOf(p),
+          }.toList()
+          ..sort((a, b) => b.compareTo(a));
     final levelOf = <double, int>{};
     double? top;
     var cluster = -1;
@@ -633,10 +722,7 @@ class DocxLayoutWriter {
     }
     final clusters = cluster + 1;
     for (final p in heads) {
-      final l =
-          p.heading <= 3
-              ? (levelOf[sizeOf(p)] ?? 0) + 1
-              : clusters + 1;
+      final l = p.heading <= 3 ? (levelOf[sizeOf(p)] ?? 0) + 1 : clusters + 1;
       out[p] = l.clamp(1, 3);
     }
     return out;
@@ -656,7 +742,10 @@ class DocxLayoutWriter {
         for (final p in paras)
           for (final r in p.runs)
             if (!r.hidden && r.text.trim().isNotEmpty)
-              ((r.font, r.size, r.bold, r.italic, r.color), r.text.trim().length),
+              (
+                (r.font, r.size, r.bold, r.italic, r.color),
+                r.text.trim().length,
+              ),
       ]);
       if (look == null) continue;
       final style = WordHeadingStyles.style(
@@ -667,7 +756,9 @@ class DocxLayoutWriter {
           bold: look.$3,
           italic: look.$4,
           color: look.$5,
-          before: WordHeadingStyles.median([for (final p in paras) p.spaceBefore]),
+          before: WordHeadingStyles.median([
+            for (final p in paras) p.spaceBefore,
+          ]),
           lineExact: WordHeadingStyles.median([
             for (final p in paras)
               if (p.line > 0) p.line,
@@ -675,7 +766,9 @@ class DocxLayoutWriter {
         ),
       );
       out = out.replaceFirst(
-        RegExp('<w:style w:type="paragraph" w:styleId="Heading$level">.*?</w:style>'),
+        RegExp(
+          '<w:style w:type="paragraph" w:styleId="Heading$level">.*?</w:style>',
+        ),
         style,
       );
     }
@@ -694,19 +787,25 @@ class DocxLayoutWriter {
     );
     const bullets = ['•', '◦', '▪'];
     for (final kind in ['bullet', 'decimal']) {
-      b.write('<w:abstractNum w:abstractNumId="${kind == 'bullet' ? 0 : 1}"><w:multiLevelType w:val="hybridMultilevel"/>');
+      b.write(
+        '<w:abstractNum w:abstractNumId="${kind == 'bullet' ? 0 : 1}"><w:multiLevelType w:val="hybridMultilevel"/>',
+      );
       for (var l = 0; l < 9; l++) {
-        b.write('<w:lvl w:ilvl="$l"><w:start w:val="1"/>'
-            '<w:numFmt w:val="${kind == 'bullet' ? 'bullet' : 'decimal'}"/>'
-            '<w:lvlText w:val="${kind == 'bullet' ? bullets[l % 3] : '%${l + 1}.'}"/>'
-            '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${360 + l * 360}" w:hanging="360"/></w:pPr></w:lvl>');
+        b.write(
+          '<w:lvl w:ilvl="$l"><w:start w:val="1"/>'
+          '<w:numFmt w:val="${kind == 'bullet' ? 'bullet' : 'decimal'}"/>'
+          '<w:lvlText w:val="${kind == 'bullet' ? bullets[l % 3] : '%${l + 1}.'}"/>'
+          '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${360 + l * 360}" w:hanging="360"/></w:pPr></w:lvl>',
+        );
       }
       b.write('</w:abstractNum>');
     }
     for (var i = 0; i < nums.length; i++) {
       final (kind, start) = nums[i];
-      b.write('<w:num w:numId="${i + 1}"><w:abstractNumId w:val="${kind == 'bullet' ? 0 : 1}"/>'
-          '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="$start"/></w:lvlOverride></w:num>');
+      b.write(
+        '<w:num w:numId="${i + 1}"><w:abstractNumId w:val="${kind == 'bullet' ? 0 : 1}"/>'
+        '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="$start"/></w:lvlOverride></w:num>',
+      );
     }
     b.write('</w:numbering>');
     return b.toString();

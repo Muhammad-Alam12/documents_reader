@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_tokens.dart';
@@ -48,6 +49,8 @@ class ViewerView extends GetView<ViewerController> {
                               ? 'Show as text'
                               : (controller.isGrid
                                   ? 'Show as spreadsheet'
+                                  : controller.isWord
+                                  ? 'Show pages'
                                   : 'Show as slides'),
                       onPressed: controller.toggleVisual,
                       icon:
@@ -55,6 +58,8 @@ class ViewerView extends GetView<ViewerController> {
                               ? Icons.notes_rounded
                               : (controller.isGrid
                                   ? Icons.grid_on_rounded
+                                  : controller.isWord
+                                  ? Icons.article_rounded
                                   : Icons.slideshow_rounded),
                     ),
           ),
@@ -125,6 +130,14 @@ class ViewerView extends GetView<ViewerController> {
           );
         }
         if (controller.showingVisual) {
+          final pg = controller.pages.value;
+          if (pg != null) {
+            return SfPdfViewer.memory(
+              pg,
+              canShowScrollHead: true,
+              pageSpacing: 8,
+            );
+          }
           final wb = controller.workbook.value;
           if (wb != null) return SheetGrid(workbook: wb);
           return SlideDeckView(
@@ -144,6 +157,12 @@ class ViewerView extends GetView<ViewerController> {
           );
         }
         final t = controller.text.value!;
+        if (t.isEmpty && controller.pagesLoading.value) {
+          return const Padding(
+            padding: EdgeInsets.all(AppSpace.xxl),
+            child: LoadingLines(lines: 12),
+          );
+        }
         if (t.isEmpty) {
           return StateView(
             icon: AppIcons.ocr,

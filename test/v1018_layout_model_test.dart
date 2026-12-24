@@ -125,8 +125,15 @@ void main() {
 
   test('with layout: columns are not mixed and no fake table', () {
     final out = PdfLayout.layoutPage(page, bodySize: 11, layout: layout);
-    expect(out.blocks.whereType<LTable>(), isEmpty);
-    final texts = out.blocks.map(textOf).toList();
+    expect(out.flatBlocks.whereType<LTable>(), isEmpty);
+    // v1.0.20: the two columns stay side by side as Word columns.
+    final cols = out.blocks.whereType<LColumns>().toList();
+    expect(cols, hasLength(1));
+    expect(cols.single.cols, hasLength(2));
+    expect(cols.single.cols[0].map(textOf).join(' '), contains('Left column first'));
+    expect(cols.single.cols[0].map(textOf).join(' '), isNot(contains('Right')));
+    expect(cols.single.cols[1].map(textOf).join(' '), contains('Right column first'));
+    final texts = out.flatBlocks.map(textOf).toList();
     expect(texts.first, contains('Two Column Report'));
     final left = texts.indexWhere((t) => t.contains('Left column first'));
     final right = texts.indexWhere((t) => t.contains('Right column first'));

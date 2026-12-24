@@ -87,7 +87,12 @@ class Ink {
   final int? color;
   final bool underline, strike;
   final int? highlight;
-  const Ink(this.color, {this.underline = false, this.strike = false, this.highlight});
+  const Ink(
+    this.color, {
+    this.underline = false,
+    this.strike = false,
+    this.highlight,
+  });
 }
 
 class Region {
@@ -275,8 +280,11 @@ class PdfLayout {
     n = parts.first;
     // v1.0.17: weight / width variants that are their own Word family
     // ("Calibri-Light" -> "Calibri Light", "ArialNarrow" -> "Arial Narrow").
-    final styleKey =
-        parts.skip(1).join().toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+    final styleKey = parts
+        .skip(1)
+        .join()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z]'), '');
     final variant = _variantOf(n, styleKey);
     if (variant != null) return variant;
     n = n.replaceAll(RegExp(r'(PSMT|PS|MT)$'), '');
@@ -347,7 +355,17 @@ class PdfLayout {
       return null;
     }
     if (_variants.containsKey(fam.toLowerCase())) return fam;
-    const words = ['semilight', 'light', 'thin', 'medium', 'black', 'narrow', 'condensed', 'book', 'demi'];
+    const words = [
+      'semilight',
+      'light',
+      'thin',
+      'medium',
+      'black',
+      'narrow',
+      'condensed',
+      'book',
+      'demi',
+    ];
     for (final w in words) {
       if (styleKey.startsWith(w)) {
         if (w == 'demi' && styleKey.startsWith('demibold')) continue;
@@ -760,6 +778,8 @@ class PdfLayout {
     // line, and each row knows the zone (title, text, table...) it is in.
     final zoneOfRow = <int>[];
     final labelOfRow = <String>[];
+    final bandOfRow = <int>[];
+    final colOfRow = <int>[];
     final zoned = layout.isNotEmpty;
     final allRows =
         zoned
@@ -770,10 +790,70 @@ class PdfLayout {
               textRight: textRight,
               zoneOfRow: zoneOfRow,
               labelOfRow: labelOfRow,
+              bandOfRow: bandOfRow,
+              colOfRow: colOfRow,
             )
             : rows(words);
+    // v1.0.20: side-by-side column bands become Word columns. A band only
+    // counts when every column holds 2+ lines of text and it is not part
+    // of a model table; its column x-ranges give the Word column widths.
+    final colRange = <int, List<(double, double)>>{};
+    if (zoned) {
+      final byBand = <int, Map<int, List<int>>>{};
+      for (var r = 0; r < allRows.length; r++) {
+        if (bandOfRow[r] < 0) continue;
+        (byBand[bandOfRow[r]] ??= {}).putIfAbsent(colOfRow[r], () => []).add(r);
+      }
+      for (final e in byBand.entries) {
+        final cols = e.value.keys.toList()..sort();
+        final ok =
+            cols.length >= 2 &&
+            cols.every(
+              (c) =>
+                  e.value[c]!.length >= 2 &&
+                  e.value[c]!.every((r) => labelOfRow[r] != 'table'),
+            );
+        if (!ok) {
+          for (final rs in e.value.values) {
+            for (final r in rs) {
+              bandOfRow[r] = -1;
+            }
+          }
+          continue;
+        }
+        colRange[e.key] = [
+          for (final c in cols)
+            () {
+              final b = _bounds([for (final r in e.value[c]!) ...allRows[r]]);
+              return (b.left, b.right);
+            }(),
+        ];
+        // Columns are numbered 0..n-1 in left-to-right order.
+        for (var i = 0; i < cols.length; i++) {
+          for (final r in e.value[cols[i]]!) {
+            colOfRow[r] = i;
+          }
+        }
+      }
+    }
+    int bandAt(int r) => zoned ? bandOfRow[r] : -1;
+    // Text left/right for a row: its Word column inside a column band.
+    (double, double) xr(int r) {
+      final b = bandAt(r);
+      if (b < 0) return (textLeft, textRight);
+      final rs = colRange[b]!;
+      final c = colOfRow[r];
+      final left = c == 0 ? textLeft : rs[c].$1;
+      final right = c == rs.length - 1 ? textRight : rs[c].$2;
+      return (left, right);
+    }
+
     bool inTable(int r) => zoned && labelOfRow[r] == 'table';
-    bool sameZone(int a, int b) => !zoned || zoneOfRow[a] == zoneOfRow[b];
+    bool sameZone(int a, int b) =>
+        !zoned ||
+        (zoneOfRow[a] == zoneOfRow[b] &&
+            bandOfRow[a] == bandOfRow[b] &&
+            colOfRow[a] == colOfRow[b]);
     final rowCells = allRows.map(cells).toList();
 
     // Tables: runs of 2+ consecutive rows whose cells fall into the same
@@ -807,12 +887,11 @@ class PdfLayout {
         ];
         final bands =
             inTable(i)
-                ? (multi.length >= 2 ? _columns(multi) : const <(double, double)>[])
+                ? (multi.length >= 2
+                    ? _columns(multi)
+                    : const <(double, double)>[])
                 : _columns([for (var k = i; k < j; k++) rowCells[k]]);
-        final ok =
-            !zoned ||
-            inTable(i) ||
-            (bands.length >= 3 && j - i >= 3);
+        final ok = !zoned || inTable(i) || (bands.length >= 3 && j - i >= 3);
         if (bands.length >= 2 && ok) {
           for (var k = i; k < j; k++) {
             tableOf[k] = tables.length;
@@ -824,12 +903,75 @@ class PdfLayout {
     }
 
     final thin = regions.where((r) => r.thin).toList();
-    final blocks = <LBlock>[];
     final firstTop = _bounds(allRows.first).top;
     final mt = firstTop.clamp(0, page.height / 2).toDouble();
     var cursor = mt; // y where the next block starts in Word
+    // Column bands: blocks of each column, the cursor where the band
+    // starts and the lowest point any of its columns reached.
+    var curBand = -1, curCol = -1;
+    var bandTop = 0.0, bandBottom = 0.0;
+    var colBlocks = <List<LBlock>>[];
+    final pageBlocks = <LBlock>[];
+    void closeBand() {
+      if (curBand < 0) return;
+      bandBottom = math.max(bandBottom, cursor);
+      final rs = colRange[curBand]!;
+      final starts = <double>[
+        for (var c = 0; c < rs.length; c++) c == 0 ? textLeft : rs[c].$1,
+      ];
+      final ends = <double>[
+        for (var c = 0; c < rs.length; c++)
+          c == rs.length - 1 ? textRight : rs[c].$2,
+      ];
+      final widths = <double>[];
+      final gaps = <double>[];
+      for (var c = 0; c < rs.length; c++) {
+        final end =
+            c == rs.length - 1 ? textRight : math.max(ends[c], starts[c] + 36);
+        widths.add(math.max(end - starts[c], 36));
+        if (c < rs.length - 1) {
+          gaps.add(math.max(starts[c + 1] - end, 6));
+        }
+      }
+      // Word's columns fill exactly the text width.
+      final total =
+          widths.fold<double>(0, (a, b) => a + b) +
+          gaps.fold<double>(0, (a, b) => a + b);
+      final k = textW / total;
+      pageBlocks.add(
+        LColumns(
+          [for (final c in colBlocks) c],
+          [for (final w in widths) w * k],
+          [for (final g in gaps) g * k],
+        ),
+      );
+      cursor = bandBottom;
+      curBand = -1;
+      curCol = -1;
+      colBlocks = [];
+    }
+
     var ri = 0;
     while (ri < allRows.length) {
+      final band = bandAt(ri);
+      if (band != curBand) {
+        closeBand();
+        if (band >= 0) {
+          curBand = band;
+          bandTop = cursor;
+          bandBottom = cursor;
+          colBlocks = [
+            for (var c = 0; c < colRange[band]!.length; c++) <LBlock>[],
+          ];
+        }
+      }
+      if (band >= 0 && colOfRow[ri] != curCol) {
+        bandBottom = math.max(bandBottom, cursor);
+        cursor = bandTop;
+        curCol = colOfRow[ri];
+      }
+      final blocks = band >= 0 ? colBlocks[curCol] : pageBlocks;
+      final (rowLeft, rowRight) = xr(ri);
       if (tableOf[ri] >= 0) {
         final (a, b, bands) = tables[tableOf[ri]];
         final tb = _bounds([for (var k = a; k < b; k++) ...allRows[k]]);
@@ -866,7 +1008,7 @@ class PdfLayout {
             widths,
             tRows,
             spaceBefore: math.max(0, tb.top - cursor),
-            indentLeft: math.max(0, bands.first.$1 - textLeft - 2),
+            indentLeft: math.max(0, bands.first.$1 - rowLeft - 2),
             borders: borders,
             rowHeights: heights,
           ),
@@ -880,7 +1022,7 @@ class PdfLayout {
       var k = ri + 1;
       while (k < allRows.length && tableOf[k] < 0) {
         if (!sameZone(k - 1, k)) break;
-        if (!_continues(lines, allRows[k], textLeft, textRight)) break;
+        if (!_continues(lines, allRows[k], rowLeft, rowRight)) break;
         lines.add(allRows[k]);
         k++;
       }
@@ -888,11 +1030,11 @@ class PdfLayout {
         lines,
         colors,
         bodySize: body,
-        textLeft: textLeft,
-        textRight: textRight,
-        textW: textW,
+        textLeft: rowLeft,
+        textRight: rowRight,
+        textW: math.max(rowRight - rowLeft, 20.0),
         cursor: cursor,
-        pageRightMargin: mr,
+        pageRightMargin: band >= 0 ? rowLeft : mr,
         headingHint:
             !zoned
                 ? 0
@@ -906,6 +1048,7 @@ class PdfLayout {
       cursor = para.$2;
       ri = k;
     }
+    closeBand();
 
     return LPage(
       width: page.width,
@@ -914,7 +1057,7 @@ class PdfLayout {
       marginTop: mt,
       marginRight: mr,
       marginBottom: math.min(18, math.max(0, page.height - content.bottom)),
-      blocks: blocks,
+      blocks: pageBlocks,
       images: images,
     );
   }
@@ -931,6 +1074,8 @@ class PdfLayout {
     required double textRight,
     required List<int> zoneOfRow,
     required List<String> labelOfRow,
+    List<int>? bandOfRow,
+    List<int>? colOfRow,
   }) {
     var boxes = layout.where((b) => !b.isFigure).toList();
     // A box mostly inside a bigger one (a list item inside its text block,
@@ -975,10 +1120,14 @@ class PdfLayout {
           (_bounds(zoneWords[i]), boxes[i].label, zoneWords[i]),
       for (final row in rows(orphans)) (_bounds(row), 'text', row),
     ];
+    final bandOf = List<int>.filled(zones.length, -1);
+    final colOf = List<int>.filled(zones.length, -1);
     final order = readingOrder(
       [for (final z in zones) z.$1],
       textLeft: textLeft,
       textRight: textRight,
+      bandOf: bandOf,
+      colOf: colOf,
     );
     final out = <List<PWord>>[];
     for (final zi in order) {
@@ -986,6 +1135,8 @@ class PdfLayout {
         out.add(row);
         zoneOfRow.add(zi);
         labelOfRow.add(zones[zi].$2);
+        bandOfRow?.add(bandOf[zi]);
+        colOfRow?.add(colOf[zi]);
       }
     }
     return out;
@@ -999,7 +1150,10 @@ class PdfLayout {
     List<Rect> zones, {
     required double textLeft,
     required double textRight,
+    List<int>? bandOf,
+    List<int>? colOf,
   }) {
+    var bands = 0;
     final width = math.max(textRight - textLeft, 1.0);
     final byTop = List<int>.generate(zones.length, (i) => i)
       ..sort((a, b) => zones[a].top.compareTo(zones[b].top));
@@ -1029,15 +1183,36 @@ class PdfLayout {
           colRight.add(r.right);
         }
       }
-      for (final c in cols) {
-        c.sort((a, b) => zones[a].top.compareTo(zones[b].top));
+      if (cols.length >= 2) bands++;
+      for (var ci = 0; ci < cols.length; ci++) {
+        final c =
+            cols[ci]..sort((a, b) => zones[a].top.compareTo(zones[b].top));
         out.addAll(c);
+        if (cols.length >= 2) {
+          for (final z in c) {
+            bandOf?[z] = bands - 1;
+            colOf?[z] = ci;
+          }
+        }
       }
       band = [];
     }
 
+    // A zone no other zone sits beside (a centred author line, a short
+    // heading across the page) also splits the page like a wide zone.
+    bool alone(int z) {
+      final r = zones[z];
+      for (var o = 0; o < zones.length; o++) {
+        if (o == z) continue;
+        final q = zones[o];
+        final vy = math.min(r.bottom, q.bottom) - math.max(r.top, q.top);
+        if (vy > math.min(r.height, q.height) * 0.3) return false;
+      }
+      return true;
+    }
+
     for (final z in byTop) {
-      if (zones[z].width > width * 0.55) {
+      if (zones[z].width > width * 0.55 || alone(z)) {
         flush();
         out.add(z);
       } else {
@@ -1215,7 +1390,10 @@ class PdfLayout {
     }
     // Heading level by size against the body text (short paragraphs only).
     var heading = 0;
-    final chars = lines.fold<int>(0, (a, l) => a + l.fold<int>(0, (b, w) => b + w.text.length));
+    final chars = lines.fold<int>(
+      0,
+      (a, l) => a + l.fold<int>(0, (b, w) => b + w.text.length),
+    );
     if (bodySize > 0 && lines.length <= 3 && chars <= 200 && listKind == null) {
       final ratio = size / bodySize;
       final allBold = lines.every((l) => l.every((w) => w.bold));
@@ -1226,7 +1404,11 @@ class PdfLayout {
         heading = 2;
       } else if (ratio >= 1.12) {
         heading = 3;
-      } else if (allBold && lines.length == 1 && chars <= 80 && ratio >= 0.95 && !RegExp(r'[.,;:]$').hasMatch(text)) {
+      } else if (allBold &&
+          lines.length == 1 &&
+          chars <= 80 &&
+          ratio >= 0.95 &&
+          !RegExp(r'[.,;:]$').hasMatch(text)) {
         heading = 4;
       }
     }
@@ -1242,9 +1424,10 @@ class PdfLayout {
         looksTitle &&
         listKind == null &&
         chars <= 200) {
-      heading = headingHint == 1 && bodySize > 0 && size < bodySize * 1.12
-          ? 4
-          : headingHint;
+      heading =
+          headingHint == 1 && bodySize > 0 && size < bodySize * 1.12
+              ? 4
+              : headingHint;
     }
     // Word centres between the indents: shift them so the centre lands
     // where it was (the page's centre when the margins are uneven).
@@ -1286,7 +1469,10 @@ class PdfLayout {
         heading: heading,
         listKind: listKind,
         listStart: listStart,
-        listLevel: labelLeft == null ? 0 : ((labelLeft - textLeft) / 18).floor().clamp(0, 4),
+        listLevel:
+            labelLeft == null
+                ? 0
+                : ((labelLeft - textLeft) / 18).floor().clamp(0, 4),
         listRestart: listKind == 'decimal' && listStart == 1,
       ),
       math.max(top, cursor) + pitch * lines.length,
@@ -1306,9 +1492,10 @@ class PdfLayout {
       if (i > 0) {
         final u = (ink?.underline ?? false) && (prev?.underline ?? false);
         final st = (ink?.strike ?? false) && (prev?.strike ?? false);
-        final hl = ink?.highlight != null && prev?.highlight == ink?.highlight
-            ? ink?.highlight
-            : null;
+        final hl =
+            ink?.highlight != null && prev?.highlight == ink?.highlight
+                ? ink?.highlight
+                : null;
         out.add(
           LRun(
             ' ',
@@ -1344,10 +1531,20 @@ class PdfLayout {
     final out = <LRun>[];
     for (final r in runs) {
       final last = out.isEmpty ? null : out.last;
-      final plainSpace = r.text == ' ' && !r.underline && !r.strike && r.highlight == null &&
-          last != null && !last.underline && !last.strike && last.highlight == null;
+      final plainSpace =
+          r.text == ' ' &&
+          !r.underline &&
+          !r.strike &&
+          r.highlight == null &&
+          last != null &&
+          !last.underline &&
+          !last.strike &&
+          last.highlight == null;
       if (last != null &&
-          (r.text == '\t' || r.text == '\n' || plainSpace || last.sameLook(r))) {
+          (r.text == '\t' ||
+              r.text == '\n' ||
+              plainSpace ||
+              last.sameLook(r))) {
         out[out.length - 1] = last.withText(last.text + r.text);
       } else {
         out.add(r);
@@ -1379,7 +1576,10 @@ class PdfLayout {
     if (x1 - x0 < 6) return (false, false, null);
     final top = math.max(0, (w.r.top * scale).floor());
     final bottom = math.min(im.height - 1, (w.r.bottom * scale).ceil());
-    final below = math.min(im.height - 1, (w.r.bottom * scale + w.size * 0.2 * scale).ceil());
+    final below = math.min(
+      im.height - 1,
+      (w.r.bottom * scale + w.size * 0.2 * scale).ceil(),
+    );
     if (bottom - top < 3) return (false, false, null);
     // Background behind the word.
     final counts = <int, int>{};
@@ -1387,7 +1587,10 @@ class PdfLayout {
     for (var y = top; y <= bottom; y += 1) {
       for (var x = x0; x <= x1; x += 2) {
         final p = im.getPixel(x, y);
-        final key = ((p.r.toInt() >> 4) << 8) | ((p.g.toInt() >> 4) << 4) | (p.b.toInt() >> 4);
+        final key =
+            ((p.r.toInt() >> 4) << 8) |
+            ((p.g.toInt() >> 4) << 4) |
+            (p.b.toInt() >> 4);
         counts[key] = (counts[key] ?? 0) + 1;
         total++;
       }
@@ -1395,9 +1598,17 @@ class PdfLayout {
     int? highlight;
     if (counts.isNotEmpty) {
       final mode = counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
-      final c = (((mode.key >> 8) & 0xF) * 17) << 16 | (((mode.key >> 4) & 0xF) * 17) << 8 | ((mode.key & 0xF) * 17);
-      final lum = 0.3 * ((c >> 16) & 0xFF) + 0.59 * ((c >> 8) & 0xFF) + 0.11 * (c & 0xFF);
-      if (mode.value > total * 0.45 && _dist((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, bg) > 60 && lum > 90) {
+      final c =
+          (((mode.key >> 8) & 0xF) * 17) << 16 |
+          (((mode.key >> 4) & 0xF) * 17) << 8 |
+          ((mode.key & 0xF) * 17);
+      final lum =
+          0.3 * ((c >> 16) & 0xFF) +
+          0.59 * ((c >> 8) & 0xFF) +
+          0.11 * (c & 0xFF);
+      if (mode.value > total * 0.45 &&
+          _dist((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, bg) > 60 &&
+          lum > 90) {
         highlight = c;
       }
     }
@@ -1434,7 +1645,11 @@ class PdfLayout {
     final gapPt = w.size * 0.9;
     final others = [
       for (final o in row)
-        if (!identical(o, w) && !o.rotated && o.r.top < w.r.bottom && o.r.bottom > w.r.top) o,
+        if (!identical(o, w) &&
+            !o.rotated &&
+            o.r.top < w.r.bottom &&
+            o.r.bottom > w.r.top)
+          o,
     ];
     for (var grew = true; grew;) {
       grew = false;
@@ -1476,7 +1691,11 @@ class PdfLayout {
         break;
       }
     }
-    for (var y = (baseline - em * 0.42).floor(); y <= (baseline - em * 0.16).ceil(); y++) {
+    for (
+      var y = (baseline - em * 0.42).floor();
+      y <= (baseline - em * 0.16).ceil();
+      y++
+    ) {
       if (y < 0 || y >= im.height) continue;
       if (runAt(y, x0, x1) >= 0.94) {
         strike = true;

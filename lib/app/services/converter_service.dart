@@ -133,12 +133,15 @@ class ConverterService extends GetxService {
     }
     if (t == ConvTarget.docx && e != 'pdf') {
       return switch (e) {
-        'doc' => 'Older .doc files: the text is kept, but not its formatting '
-            'or pictures.',
-        'odt' || 'rtf' => 'Keeps fonts, sizes, bold, italic, underline, '
-            'colours, alignment, lists, tables and pictures.',
-        'html' || 'htm' || 'epub' => 'Keeps headings, bold / italic, links, '
-            'lists, quotes, tables, colours and pictures.',
+        'doc' =>
+          'Older .doc files: the text is kept, but not its formatting '
+              'or pictures.',
+        'odt' || 'rtf' =>
+          'Keeps fonts, sizes, bold, italic, underline, '
+              'colours, alignment, lists, tables and pictures.',
+        'html' || 'htm' || 'epub' =>
+          'Keeps headings, bold / italic, links, '
+              'lists, quotes, tables, colours and pictures.',
         _ => null,
       };
     }
@@ -156,14 +159,17 @@ class ConverterService extends GetxService {
     }
     if (wordExt.contains(e) && t == ConvTarget.pdf) {
       return switch (e) {
-        'docx' => 'Keeps fonts, headings, colours, tables, pictures, lists, '
-            'page setup, headers and footers. Charts and SmartArt show as '
-            'placeholders; fonts not in the app use a close match.',
-        'doc' => 'Older .doc files: the text is kept, but not its formatting '
-            'or pictures. Save it as .docx in Word for a full copy.',
-        _ => 'Keeps fonts, sizes, bold, italic, underline, colours, '
-            'alignment, lists, tables and pictures; fonts not in the app use '
-            'a close match.',
+        'docx' =>
+          'Keeps fonts, headings, colours, tables, pictures, lists, '
+              'page setup, headers and footers. Charts and SmartArt show as '
+              'placeholders; fonts not in the app use a close match.',
+        'doc' =>
+          'Older .doc files: the text is kept, but not its formatting '
+              'or pictures. Save it as .docx in Word for a full copy.',
+        _ =>
+          'Keeps fonts, sizes, bold, italic, underline, colours, '
+              'alignment, lists, tables and pictures; fonts not in the app use '
+              'a close match.',
       };
     }
     if (slideExt.contains(e) && t == ConvTarget.pdf) {
@@ -198,6 +204,55 @@ class ConverterService extends GetxService {
 
   Future<PdfFonts> _fontsFor(String sample) async =>
       PdfFonts(await _export.fontFor(sample));
+
+  /// A Word-family file (.docx/.doc/.odt/.rtf) laid out as PDF pages with
+  /// its fonts, headings, tables and pictures, without saving anything.
+  /// Used by Word -> PDF and by the viewer's page view (v1.0.20).
+  Future<Uint8List> wordToPdfBytes(DocumentModel src) async {
+    final from = src.ext.toLowerCase();
+    final path = src.path;
+    final base = src.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+    final bytes = await File(path).readAsBytes();
+    final kit = await _fontKit();
+    RDoc? doc;
+    try {
+      doc = await runInBackground(_readWordRich, (bytes, from, base));
+    } catch (e) {
+      Get.log('Word -> PDF: formatted read failed, text only: $e');
+    }
+    if (doc == null) {
+      final t = await _parser.extract(src);
+      doc = MarkupRich.plain(
+        t.pages.join('\n\n'),
+        title: base,
+        style: const RStyle(font: 'Times New Roman', size: 12),
+      );
+    }
+    if (doc.plainText.trim().isEmpty &&
+        !doc.allBlocks.any(
+          (b) =>
+              b is RTable || (b is RPara && b.runs.any((r) => r.image != null)),
+        )) {
+      _requireText('');
+    }
+    try {
+      final out = await runInBackground(_richToPdf, (doc, kit));
+      return out;
+    } catch (e) {
+      Get.log('Word -> PDF layout failed, simple layout: $e');
+      final List<DocBlock> blocks =
+          FormatSniffer.isZip(bytes) && from == 'docx'
+              ? await runInBackground(DocxBlocks.read, bytes)
+              : ConvertCore.textToBlocks(doc.plainText);
+      final sample = blocks
+          .map((b) => b is DocPara ? b.text : '')
+          .take(80)
+          .join(' ');
+      final fonts = await _fontsFor(sample);
+      final out = await runInBackground(_blocksToPdf, (blocks, fonts, base));
+      return out;
+    }
+  }
 
   Future<DocumentModel> _save(Uint8List bytes, String name) =>
       _files.addBytes(bytes, name);
@@ -241,7 +296,8 @@ class ConverterService extends GetxService {
           try {
             final pages = await runInBackground(PdfLayout.extract, bytes);
             if (pages.every((p) => !p.hasText)) _requireText('');
-            out = await _pdfToStyledXlsx(bytes, pages, onProgress, onFraction) ??
+            out =
+                await _pdfToStyledXlsx(bytes, pages, onProgress, onFraction) ??
                 await runInBackground(PdfToXlsx.build, pages);
           } on FormatException {
             rethrow;
@@ -288,42 +344,9 @@ class ConverterService extends GetxService {
 
     // ---------------------------------------------------------------- Word
     if (wordExt.contains(from) && to == ConvTarget.pdf) {
-      final bytes = await File(path).readAsBytes();
-      final kit = await _fontKit();
       onProgress?.call('Laying out the pages…');
-      RDoc? doc;
-      try {
-        doc = await runInBackground(_readWordRich, (bytes, from, base));
-      } catch (e) {
-        Get.log('Word -> PDF: formatted read failed, text only: $e');
-      }
-      if (doc == null) {
-        final t = await _parser.extract(src);
-        doc = MarkupRich.plain(
-          t.pages.join('\n\n'),
-          title: base,
-          style: const RStyle(font: 'Times New Roman', size: 12),
-        );
-      }
-      if (doc.plainText.trim().isEmpty &&
-          !doc.allBlocks.any(
-            (b) => b is RTable || (b is RPara && b.runs.any((r) => r.image != null)),
-          )) {
-        _requireText('');
-      }
-      try {
-        final out = await runInBackground(_richToPdf, (doc, kit));
-        return ConvResult([await _save(out, '$base.pdf')], note: note);
-      } catch (e) {
-        Get.log('Word -> PDF layout failed, simple layout: $e');
-        final List<DocBlock> blocks = FormatSniffer.isZip(bytes) && from == 'docx'
-            ? await runInBackground(DocxBlocks.read, bytes)
-            : ConvertCore.textToBlocks(doc.plainText);
-        final sample = blocks.map((b) => b is DocPara ? b.text : '').take(80).join(' ');
-        final fonts = await _fontsFor(sample);
-        final out = await runInBackground(_blocksToPdf, (blocks, fonts, base));
-        return ConvResult([await _save(out, '$base.pdf')], note: note);
-      }
+      final out = await wordToPdfBytes(src);
+      return ConvResult([await _save(out, '$base.pdf')], note: note);
     }
 
     // ------------------------------------------- Word family -> .docx (v1.0.15)
@@ -342,10 +365,10 @@ class ConverterService extends GetxService {
       final t = await _parser.extract(src);
       final text = t.pages.join('\n\n');
       _requireText(text);
-      final out = await runInBackground(
-        _blocksToDocx,
-        (ConvertCore.textToBlocks(text), base),
-      );
+      final out = await runInBackground(_blocksToDocx, (
+        ConvertCore.textToBlocks(text),
+        base,
+      ));
       return ConvResult([await _save(out, '$base.docx')], note: note);
     }
 
@@ -357,10 +380,13 @@ class ConverterService extends GetxService {
         final bytes = await File(path).readAsBytes();
         final wb = await runInBackground(OdsReader.read, bytes);
         final kit = await _fontKit();
-        final out = await runInBackground(
-          _sheetsToPdf,
-          (bytes, from, wb, kit, base),
-        );
+        final out = await runInBackground(_sheetsToPdf, (
+          bytes,
+          from,
+          wb,
+          kit,
+          base,
+        ));
         return ConvResult([await _save(out, '$base.pdf')], note: note);
       } catch (e) {
         Get.log('ODS -> PDF tables failed, text layout: $e');
@@ -386,10 +412,13 @@ class ConverterService extends GetxService {
         case ConvTarget.pdf:
           final kit = await _fontKit();
           try {
-            final out = await runInBackground(
-              _sheetsToPdf,
-              (bytes, from, wb, kit, base),
-            );
+            final out = await runInBackground(_sheetsToPdf, (
+              bytes,
+              from,
+              wb,
+              kit,
+              base,
+            ));
             return ConvResult([await _save(out, '$base.pdf')], note: note);
           } catch (e) {
             Get.log('Excel -> PDF layout failed, simple tables: $e');
@@ -468,20 +497,34 @@ class ConverterService extends GetxService {
         final kit = await _fontKit();
         try {
           final raw = await File(path).readAsBytes();
-          final doc = await runInBackground(_markupRich, (raw, from, text, base));
+          final doc = await runInBackground(_markupRich, (
+            raw,
+            from,
+            text,
+            base,
+          ));
           final out = await runInBackground(_richToPdf, (doc, kit));
           return ConvResult([await _save(out, '$base.pdf')], note: note);
         } catch (e) {
           Get.log('Text -> PDF layout failed, simple layout: $e');
           final fonts = await _fontsFor(text);
           final blocks = ConvertCore.textToBlocks(text);
-          final out = await runInBackground(_blocksToPdf, (blocks, fonts, base));
+          final out = await runInBackground(_blocksToPdf, (
+            blocks,
+            fonts,
+            base,
+          ));
           return ConvResult([await _save(out, '$base.pdf')], note: note);
         }
       case ConvTarget.docx:
         try {
           final raw = await File(path).readAsBytes();
-          final doc = await runInBackground(_markupRich, (raw, from, text, base));
+          final doc = await runInBackground(_markupRich, (
+            raw,
+            from,
+            text,
+            base,
+          ));
           final out = await runInBackground(RichDocxWriter.build, doc);
           return ConvResult([await _save(out, '$base.docx')]);
         } catch (e) {
@@ -548,9 +591,10 @@ class ConverterService extends GetxService {
           );
           if (!page.hasText) {
             final w = _pngWidth(png);
-            final ocr = w == null
-                ? null
-                : await OcrWords.read(png, page, imageWidth: w);
+            final ocr =
+                w == null
+                    ? null
+                    : await OcrWords.read(png, page, imageWidth: w);
             if (ocr != null) {
               page = ocr;
               ocrPages++;
@@ -588,11 +632,13 @@ class ConverterService extends GetxService {
     onFraction?.call(null);
     final out = await runInBackground(_layoutDocx, (built, base));
     final note = pdfWordNote(mode, exact: exact, total: built.length);
-    return ConvResult([
-      await _save(out, '$base.docx'),
-    ], note: ocrPages == 0
-        ? note
-        : '${note.isEmpty ? '' : '$note '}$ocrPages scanned page${ocrPages == 1 ? ' was' : 's were'} read with on-device OCR; check names and numbers.');
+    return ConvResult(
+      [await _save(out, '$base.docx')],
+      note:
+          ocrPages == 0
+              ? note
+              : '${note.isEmpty ? '' : '$note '}$ocrPages scanned page${ocrPages == 1 ? ' was' : 's were'} read with on-device OCR; check names and numbers.',
+    );
   }
 
   /// Width of a PNG from its IHDR header (no decode).
@@ -663,12 +709,16 @@ class ConverterService extends GetxService {
     }
     final slides = <PptxSlide>[];
     var i = 0;
-    await for (final png in _pdf.rasterPng(bytes, dpi: mode == PdfSlideMode.picture ? 110 : 150)) {
+    await for (final png in _pdf.rasterPng(
+      bytes,
+      dpi: mode == PdfSlideMode.picture ? 110 : 150,
+    )) {
       if (i >= sizes.length) break;
       onProgress?.call('Building slide ${i + 1} of ${sizes.length}…');
-      final page = i < pages.length
-          ? pages[i]
-          : PPage(sizes[i].width, sizes[i].height, const []);
+      final page =
+          i < pages.length
+              ? pages[i]
+              : PPage(sizes[i].width, sizes[i].height, const []);
       slides.add(
         await runInBackground(
           PdfToPptx.buildSlide,
@@ -691,10 +741,12 @@ class ConverterService extends GetxService {
       [await _save(out, '$base.pptx')],
       note: switch (mode) {
         PdfSlideMode.picture => 'Each page is a picture slide (not editable).',
-        PdfSlideMode.editable => 'Text is editable; pictures are cut from the page. '
-            'Lines and shading behind the text are not copied.',
-        PdfSlideMode.layered => 'Each slide shows the page with its text as '
-            'editable text boxes on top.',
+        PdfSlideMode.editable =>
+          'Text is editable; pictures are cut from the page. '
+              'Lines and shading behind the text are not copied.',
+        PdfSlideMode.layered =>
+          'Each slide shows the page with its text as '
+              'editable text boxes on top.',
       },
     );
   }

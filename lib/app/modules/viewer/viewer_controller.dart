@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/doc_note.dart';
@@ -17,6 +18,7 @@ import '../../services/office/sheet_model.dart';
 import '../../services/office/slide_model.dart';
 import '../../services/file_manager_service.dart';
 import '../../services/export_service.dart';
+import '../../services/converter_service.dart';
 import '../../services/pdf_tools_service.dart';
 
 /// Viewer for every non-PDF format. Images are shown natively; spreadsheets
@@ -40,6 +42,11 @@ class ViewerController extends GetxController {
   final workbook = Rxn<Workbook>();
   final deck = Rxn<SlideDeck>();
 
+  /// Word files laid out as real pages (fonts, tables, pictures), shown
+  /// with the PDF viewer; null until ready or when layout fails (v1.0.20).
+  final pages = Rxn<Uint8List>();
+  final pagesLoading = false.obs;
+
   /// True while showing the grid or slides (false = text).
   final visual = true.obs;
 
@@ -47,7 +54,9 @@ class ViewerController extends GetxController {
   bool get canExtract => _parser.canExtract(doc);
   bool get isGrid => DocumentParserService.gridExt.contains(doc.ext);
   bool get isSlides => DocumentParserService.slideExt.contains(doc.ext);
-  bool get hasVisual => workbook.value != null || deck.value != null;
+  bool get isWord => ConverterService.wordExt.contains(doc.ext.toLowerCase());
+  bool get hasVisual =>
+      workbook.value != null || deck.value != null || pages.value != null;
   bool get showingVisual => visual.value && hasVisual;
 
   /// The user's notes on this document (v1.0.15), kept in the app's notes
@@ -72,6 +81,7 @@ class ViewerController extends GetxController {
       loadVisual();
     } else if (!isImage) {
       load();
+      if (isWord) loadPages();
     }
     if (isImage) loading.value = false;
   }
@@ -92,11 +102,7 @@ class ViewerController extends GetxController {
   }
 
   Future<void> addNote() async {
-    final t = await Ui.prompt(
-      'Add note',
-      hint: 'Your note',
-      ok: 'Add note',
-    );
+    final t = await Ui.prompt('Add note', hint: 'Your note', ok: 'Add note');
     if (t == null || t.trim().isEmpty || _notesRepo == null) return;
     try {
       await _notesRepo.add(doc, t);
@@ -164,6 +170,33 @@ class ViewerController extends GetxController {
   }
 
   void toggleVisual() => visual.toggle();
+
+  /// Lays the Word file out as pages (cached per file and size).
+  Future<void> loadPages() async {
+    if (pagesLoading.value) return;
+    pagesLoading.value = true;
+    try {
+      final f = File(doc.path);
+      final stat = await f.stat();
+      final dir = await getTemporaryDirectory();
+      final cache = File(
+        '${dir.path}/docuai_pages_${doc.id}_${stat.size}_'
+        '${stat.modified.millisecondsSinceEpoch}.pdf',
+      );
+      Uint8List bytes;
+      if (await cache.exists()) {
+        bytes = await cache.readAsBytes();
+      } else {
+        bytes = await Get.find<ConverterService>().wordToPdfBytes(doc);
+        await cache.writeAsBytes(bytes, flush: true);
+      }
+      if (!isClosed) pages.value = bytes;
+    } catch (e) {
+      debugPrint('Word page view unavailable: $e');
+    } finally {
+      if (!isClosed) pagesLoading.value = false;
+    }
+  }
 
   Future<void> load() async {
     loading.value = true;
