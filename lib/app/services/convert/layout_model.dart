@@ -99,9 +99,13 @@ class LayoutModel {
       for (var x = 0; x < size; x++) {
         final p = rs.getPixel(x, y);
         final i = y * size + x;
-        out[i] = (p.r / 255.0 - mean[0]) / std[0];
-        out[plane + i] = (p.g / 255.0 - mean[1]) / std[1];
-        out[2 * plane + i] = (p.b / 255.0 - mean[2]) / std[2];
+        // The page renderer leaves the paper transparent (alpha 0, RGB 0):
+        // read it as white paper, not black, or the model sees a black page.
+        final a = rs.hasAlpha ? p.a / p.maxChannelValue : 1.0;
+        double ch(num v) => (v / p.maxChannelValue) * a + (1 - a);
+        out[i] = (ch(p.r) - mean[0]) / std[0];
+        out[plane + i] = (ch(p.g) - mean[1]) / std[1];
+        out[2 * plane + i] = (ch(p.b) - mean[2]) / std[2];
       }
     }
     return (out, src.width, src.height);
