@@ -57,9 +57,10 @@ class SlidePdf {
     final sec = pdf.sections!.add();
     sec.pageSettings.margins.all = 0;
     sec.pageSettings.size = size;
-    sec.pageSettings.orientation = size.width > size.height
-        ? PdfPageOrientation.landscape
-        : PdfPageOrientation.portrait;
+    sec.pageSettings.orientation =
+        size.width > size.height
+            ? PdfPageOrientation.landscape
+            : PdfPageOrientation.portrait;
     sec.pageSettings.size = size;
     for (var i = 0; i < slides.length; i++) {
       final s = slides[i];
@@ -127,7 +128,11 @@ class SlidePdf {
             final fh = r.height / math.max(0.05, 1 - c[1] - c[3]);
             g.save();
             g.setClip(bounds: r);
-            _image(g, sh.image!, Rect.fromLTWH(r.left - c[0] * fw, r.top - c[1] * fh, fw, fh));
+            _image(
+              g,
+              sh.image!,
+              Rect.fromLTWH(r.left - c[0] * fw, r.top - c[1] * fh, fw, fh),
+            );
             g.restore();
           } else {
             _image(g, sh.image!, r);
@@ -155,9 +160,10 @@ class SlidePdf {
 
   static void _geometry(PdfGraphics g, SlideShape sh, Rect r) {
     if (sh.fill == null && sh.line == null) return;
-    final brush = sh.fill == null || sh.fill2 != null
-        ? null
-        : PdfSolidBrush(_c(sh.fill!));
+    final brush =
+        sh.fill == null || sh.fill2 != null
+            ? null
+            : PdfSolidBrush(_c(sh.fill!));
     final pen = sh.line == null ? null : _pen(sh);
     final geom = sh.geom ?? (sh.ellipse ? 'ellipse' : 'rect');
     final alpha = sh.fill == null ? 255 : (sh.fill! >> 24) & 0xFF;
@@ -177,9 +183,10 @@ class SlidePdf {
       case 'flowChartTerminator':
       case 'round2SameRect':
       case 'flowChartAlternateProcess':
-        final rad = geom == 'flowChartTerminator'
-            ? math.min(w, h) / 2
-            : math.min(w, h) * 0.1667;
+        final rad =
+            geom == 'flowChartTerminator'
+                ? math.min(w, h) / 2
+                : math.min(w, h) * 0.1667;
         path = _roundRect(r, rad);
       case 'line':
       case 'straightConnector1':
@@ -198,72 +205,153 @@ class SlidePdf {
         poly = [Offset(l, t), Offset(rt, b), Offset(l, b)];
       case 'diamond':
       case 'flowChartDecision':
-        poly = [Offset(l + w / 2, t), Offset(rt, t + h / 2), Offset(l + w / 2, b), Offset(l, t + h / 2)];
+        poly = [
+          Offset(l + w / 2, t),
+          Offset(rt, t + h / 2),
+          Offset(l + w / 2, b),
+          Offset(l, t + h / 2),
+        ];
       case 'parallelogram':
       case 'flowChartInputOutput':
         final o = math.min(w, h) * 0.25;
-        poly = [Offset(l + o, t), Offset(rt, t), Offset(rt - o, b), Offset(l, b)];
+        poly = [
+          Offset(l + o, t),
+          Offset(rt, t),
+          Offset(rt - o, b),
+          Offset(l, b),
+        ];
       case 'trapezoid':
         final o = math.min(w, h) * 0.25;
-        poly = [Offset(l + o, t), Offset(rt - o, t), Offset(rt, b), Offset(l, b)];
+        poly = [
+          Offset(l + o, t),
+          Offset(rt - o, t),
+          Offset(rt, b),
+          Offset(l, b),
+        ];
       case 'pentagon':
       case 'homePlate':
         final o = math.min(w, h) * 0.5;
-        poly = [Offset(l, t), Offset(rt - o, t), Offset(rt, t + h / 2), Offset(rt - o, b), Offset(l, b)];
+        poly = [
+          Offset(l, t),
+          Offset(rt - o, t),
+          Offset(rt, t + h / 2),
+          Offset(rt - o, b),
+          Offset(l, b),
+        ];
       case 'chevron':
         final o = math.min(w, h) * 0.5;
-        poly = [Offset(l, t), Offset(rt - o, t), Offset(rt, t + h / 2), Offset(rt - o, b), Offset(l, b), Offset(l + o, t + h / 2)];
+        poly = [
+          Offset(l, t),
+          Offset(rt - o, t),
+          Offset(rt, t + h / 2),
+          Offset(rt - o, b),
+          Offset(l, b),
+          Offset(l + o, t + h / 2),
+        ];
       case 'hexagon':
         final o = math.min(w, h) * 0.25;
-        poly = [Offset(l + o, t), Offset(rt - o, t), Offset(rt, t + h / 2), Offset(rt - o, b), Offset(l + o, b), Offset(l, t + h / 2)];
+        poly = [
+          Offset(l + o, t),
+          Offset(rt - o, t),
+          Offset(rt, t + h / 2),
+          Offset(rt - o, b),
+          Offset(l + o, b),
+          Offset(l, t + h / 2),
+        ];
       case 'octagon':
         final o = math.min(w, h) * 0.29;
         poly = [
-          Offset(l + o, t), Offset(rt - o, t), Offset(rt, t + o), Offset(rt, b - o), //
-          Offset(rt - o, b), Offset(l + o, b), Offset(l, b - o), Offset(l, t + o),
+          Offset(l + o, t),
+          Offset(rt - o, t),
+          Offset(rt, t + o),
+          Offset(rt, b - o), //
+          Offset(rt - o, b),
+          Offset(l + o, b),
+          Offset(l, b - o),
+          Offset(l, t + o),
         ];
       case 'rightArrow':
         final hw = math.min(w, h) * 0.5;
         poly = [
-          Offset(l, t + h * 0.25), Offset(rt - hw, t + h * 0.25), Offset(rt - hw, t), //
-          Offset(rt, t + h / 2), Offset(rt - hw, b), Offset(rt - hw, b - h * 0.25), Offset(l, b - h * 0.25),
+          Offset(l, t + h * 0.25),
+          Offset(rt - hw, t + h * 0.25),
+          Offset(rt - hw, t), //
+          Offset(rt, t + h / 2),
+          Offset(rt - hw, b),
+          Offset(rt - hw, b - h * 0.25),
+          Offset(l, b - h * 0.25),
         ];
       case 'leftArrow':
         final hw = math.min(w, h) * 0.5;
         poly = [
-          Offset(rt, t + h * 0.25), Offset(l + hw, t + h * 0.25), Offset(l + hw, t), //
-          Offset(l, t + h / 2), Offset(l + hw, b), Offset(l + hw, b - h * 0.25), Offset(rt, b - h * 0.25),
+          Offset(rt, t + h * 0.25),
+          Offset(l + hw, t + h * 0.25),
+          Offset(l + hw, t), //
+          Offset(l, t + h / 2),
+          Offset(l + hw, b),
+          Offset(l + hw, b - h * 0.25),
+          Offset(rt, b - h * 0.25),
         ];
       case 'upArrow':
         final hh = math.min(w, h) * 0.5;
         poly = [
-          Offset(l + w * 0.25, b), Offset(l + w * 0.25, t + hh), Offset(l, t + hh), //
-          Offset(l + w / 2, t), Offset(rt, t + hh), Offset(rt - w * 0.25, t + hh), Offset(rt - w * 0.25, b),
+          Offset(l + w * 0.25, b),
+          Offset(l + w * 0.25, t + hh),
+          Offset(l, t + hh), //
+          Offset(l + w / 2, t),
+          Offset(rt, t + hh),
+          Offset(rt - w * 0.25, t + hh),
+          Offset(rt - w * 0.25, b),
         ];
       case 'downArrow':
         final hh = math.min(w, h) * 0.5;
         poly = [
-          Offset(l + w * 0.25, t), Offset(l + w * 0.25, b - hh), Offset(l, b - hh), //
-          Offset(l + w / 2, b), Offset(rt, b - hh), Offset(rt - w * 0.25, b - hh), Offset(rt - w * 0.25, t),
+          Offset(l + w * 0.25, t),
+          Offset(l + w * 0.25, b - hh),
+          Offset(l, b - hh), //
+          Offset(l + w / 2, b),
+          Offset(rt, b - hh),
+          Offset(rt - w * 0.25, b - hh),
+          Offset(rt - w * 0.25, t),
         ];
       case 'star5':
         poly = [];
         for (var k = 0; k < 10; k++) {
           final ang = -math.pi / 2 + k * math.pi / 5;
           final rad = k.isEven ? 1.0 : 0.38;
-          poly.add(Offset(r.center.dx + math.cos(ang) * w / 2 * rad, r.center.dy + math.sin(ang) * h / 2 * rad));
+          poly.add(
+            Offset(
+              r.center.dx + math.cos(ang) * w / 2 * rad,
+              r.center.dy + math.sin(ang) * h / 2 * rad,
+            ),
+          );
         }
       case 'plus':
       case 'mathPlus':
         final o = math.min(w, h) * 0.25;
         poly = [
-          Offset(l + o, t), Offset(rt - o, t), Offset(rt - o, t + o), Offset(rt, t + o), //
-          Offset(rt, b - o), Offset(rt - o, b - o), Offset(rt - o, b), Offset(l + o, b),
-          Offset(l + o, b - o), Offset(l, b - o), Offset(l, t + o), Offset(l + o, t + o),
+          Offset(l + o, t),
+          Offset(rt - o, t),
+          Offset(rt - o, t + o),
+          Offset(rt, t + o), //
+          Offset(rt, b - o),
+          Offset(rt - o, b - o),
+          Offset(rt - o, b),
+          Offset(l + o, b),
+          Offset(l + o, b - o),
+          Offset(l, b - o),
+          Offset(l, t + o),
+          Offset(l + o, t + o),
         ];
       case 'snip1Rect':
         final o = math.min(w, h) * 0.1667;
-        poly = [Offset(l, t), Offset(rt - o, t), Offset(rt, t + o), Offset(rt, b), Offset(l, b)];
+        poly = [
+          Offset(l, t),
+          Offset(rt - o, t),
+          Offset(rt, t + o),
+          Offset(rt, b),
+          Offset(l, b),
+        ];
       default:
         path = PdfPath()..addRectangle(r);
     }
@@ -271,7 +359,10 @@ class SlidePdf {
       if (sh.flipH || sh.flipV) {
         poly = [
           for (final p in poly)
-            Offset(sh.flipH ? l + rt - p.dx : p.dx, sh.flipV ? t + b - p.dy : p.dy),
+            Offset(
+              sh.flipH ? l + rt - p.dx : p.dx,
+              sh.flipV ? t + b - p.dy : p.dy,
+            ),
         ];
       }
       path = PdfPath()..addPolygon(poly);
@@ -309,7 +400,8 @@ class SlidePdf {
       );
       // A band across the box perpendicular to the gradient direction.
       final s0 = -len / 2 + len * t0, s1 = -len / 2 + len * t1 + 0.5;
-      final p0 = c + Offset(dx * s0, dy * s0), p1 = c + Offset(dx * s1, dy * s1);
+      final p0 = c + Offset(dx * s0, dy * s0),
+          p1 = c + Offset(dx * s1, dy * s1);
       final nx = -dy * diag, ny = dx * diag;
       g.drawPolygon([
         Offset(p0.dx + nx, p0.dy + ny),
@@ -343,7 +435,21 @@ class SlidePdf {
   static String _autoLabel(String scheme, int n) {
     String roman(int v) {
       const vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
-      const syms = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'];
+      const syms = [
+        'M',
+        'CM',
+        'D',
+        'CD',
+        'C',
+        'XC',
+        'L',
+        'XL',
+        'X',
+        'IX',
+        'V',
+        'IV',
+        'I',
+      ];
       final b = StringBuffer();
       var x = v;
       for (var i = 0; i < vals.length; i++) {
@@ -402,11 +508,13 @@ class SlidePdf {
       final mark = style(first);
       String? label;
       if (p.bullet) {
-        label = p.autoNum != null
-            ? _autoLabel(p.autoNum!, p.autoNumStart)
-            : (p.bulletChar ?? '•');
+        label =
+            p.autoNum != null
+                ? _autoLabel(p.autoNum!, p.autoNumStart)
+                : (p.bulletChar ?? '•');
       }
-      final marL = p.marginLeft ?? (p.bullet ? 22.5 + p.level * 36.0 : p.level * 36.0);
+      final marL =
+          p.marginLeft ?? (p.bullet ? 22.5 + p.level * 36.0 : p.level * 36.0);
       final ind = p.indent ?? (p.bullet ? -22.5 : 0.0);
       var lineRule = 'auto';
       var line = 0.9; // PowerPoint's single spacing is tighter than Word's
@@ -435,14 +543,18 @@ class SlidePdf {
           lineRule: lineRule,
           line: line,
           label: label,
-          labelStyle: label == null
-              ? null
-              : mark.copyWith(
-                underline: false,
-                strike: false,
-                size: mark.size * p.bulletSize,
-                color: p.bulletColor == null ? mark.color : _rgb(p.bulletColor!),
-              ),
+          labelStyle:
+              label == null
+                  ? null
+                  : mark.copyWith(
+                    underline: false,
+                    strike: false,
+                    size: mark.size * p.bulletSize,
+                    color:
+                        p.bulletColor == null
+                            ? mark.color
+                            : _rgb(p.bulletColor!),
+                  ),
           defaultTab: 72,
           markStyle: mark,
         ),
@@ -541,10 +653,7 @@ class SlidePdf {
         );
       }
       rows.add(
-        RRow(
-          cells,
-          height: ri < sh.rowHeights.length ? sh.rowHeights[ri] : 0,
-        ),
+        RRow(cells, height: ri < sh.rowHeights.length ? sh.rowHeights[ri] : 0),
       );
     }
     final total0 = grid.fold<double>(0, (a, b) => a + b);

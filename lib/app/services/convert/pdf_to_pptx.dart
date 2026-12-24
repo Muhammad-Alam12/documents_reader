@@ -48,13 +48,14 @@ class PdfToPptx {
       } catch (_) {}
     }
     final scale = raster == null ? 0.0 : raster.width / page.width;
-    final words = page.words
-        .where((w) => w.text.trim().isNotEmpty && !w.rotated)
-        .toList();
-    if (job.mode == PdfSlideMode.picture || page.turned || (raster != null && words.isEmpty)) {
-      return PptxSlide(pictures: [
-        if (raster != null) _full(raster, page),
-      ]);
+    final words =
+        page.words
+            .where((w) => w.text.trim().isNotEmpty && !w.rotated)
+            .toList();
+    if (job.mode == PdfSlideMode.picture ||
+        page.turned ||
+        (raster != null && words.isEmpty)) {
+      return PptxSlide(pictures: [if (raster != null) _full(raster, page)]);
     }
     final bg = raster == null ? 0xFFFFFF : PdfLayout.backgroundOf(raster);
     final inks = <PWord, Ink>{};
@@ -89,18 +90,24 @@ class PdfToPptx {
           y1: y0,
           x2: x1,
           y2: y1,
-          color: img.ColorRgb8((fill >> 16) & 0xFF, (fill >> 8) & 0xFF, fill & 0xFF),
+          color: img.ColorRgb8(
+            (fill >> 16) & 0xFF,
+            (fill >> 8) & 0xFF,
+            fill & 0xFF,
+          ),
         );
       }
-      pictures.add(PptxPicture(
-        Uint8List.fromList(img.encodeJpg(clean, quality: 88)),
-        0,
-        0,
-        page.width,
-        page.height,
-        ext: 'jpeg',
-        alt: 'Page background',
-      ));
+      pictures.add(
+        PptxPicture(
+          Uint8List.fromList(img.encodeJpg(clean, quality: 88)),
+          0,
+          0,
+          page.width,
+          page.height,
+          ext: 'jpeg',
+          alt: 'Page background',
+        ),
+      );
     } else if (raster != null) {
       // Editable only: the pictures of the page cut out.
       List<Region> regs = const [];
@@ -117,19 +124,24 @@ class PdfToPptx {
           height: (box.height * scale).ceil().clamp(1, raster.height),
         );
         final big = crop.width * crop.height > 250000;
-        pictures.add(PptxPicture(
-          Uint8List.fromList(big ? img.encodeJpg(crop, quality: 88) : img.encodePng(crop)),
-          box.left,
-          box.top,
-          box.width,
-          box.height,
-          ext: big ? 'jpeg' : 'png',
-          alt: 'Picture',
-        ));
+        pictures.add(
+          PptxPicture(
+            Uint8List.fromList(
+              big ? img.encodeJpg(crop, quality: 88) : img.encodePng(crop),
+            ),
+            box.left,
+            box.top,
+            box.width,
+            box.height,
+            ext: big ? 'jpeg' : 'png',
+            alt: 'Picture',
+          ),
+        );
       }
     }
     return PptxSlide(
-      background: job.mode == PdfSlideMode.editable && bg != 0xFFFFFF ? bg : null,
+      background:
+          job.mode == PdfSlideMode.editable && bg != 0xFFFFFF ? bg : null,
       pictures: pictures,
       texts: texts,
     );
@@ -157,7 +169,10 @@ class PdfToPptx {
     page.width,
     page.height,
     ext: 'jpeg',
-    alt: page.plainText.length > 1000 ? '${page.plainText.substring(0, 1000)}…' : page.plainText,
+    alt:
+        page.plainText.length > 1000
+            ? '${page.plainText.substring(0, 1000)}…'
+            : page.plainText,
   );
 
   /// The usual colour just outside a box (median of its border pixels).
@@ -192,7 +207,10 @@ class PdfToPptx {
     final frags = <_Frag>[];
     for (final row in PdfLayout.rows(words)) {
       for (final cell in PdfLayout.cells(row)) {
-        var l = double.infinity, t = double.infinity, r = -double.infinity, b = -double.infinity;
+        var l = double.infinity,
+            t = double.infinity,
+            r = -double.infinity,
+            b = -double.infinity;
         for (final w in cell) {
           l = math.min(l, w.r.left);
           t = math.min(t, w.r.top);
@@ -200,10 +218,17 @@ class PdfToPptx {
           b = math.max(b, w.r.bottom);
         }
         final sizes = cell.map((w) => w.size).toList()..sort();
-        frags.add(_Frag(cell, Rect.fromLTRB(l, t, r, b), sizes[sizes.length ~/ 2]));
+        frags.add(
+          _Frag(cell, Rect.fromLTRB(l, t, r, b), sizes[sizes.length ~/ 2]),
+        );
       }
     }
-    frags.sort((a, b) => a.r.top != b.r.top ? a.r.top.compareTo(b.r.top) : a.r.left.compareTo(b.r.left));
+    frags.sort(
+      (a, b) =>
+          a.r.top != b.r.top
+              ? a.r.top.compareTo(b.r.top)
+              : a.r.left.compareTo(b.r.left),
+    );
     final used = List<bool>.filled(frags.length, false);
     final out = <PptxText>[];
     for (var i = 0; i < frags.length; i++) {
@@ -220,14 +245,21 @@ class PdfToPptx {
           continue;
         }
         if (gap < -last.r.height * 0.3) continue;
-        final sameLeft = (f.r.left - last.r.left).abs() < math.max(3, last.size * 0.4);
-        final sameCentre = (f.r.center.dx - last.r.center.dx).abs() < math.max(3, last.size * 0.5);
-        if ((f.size - last.size).abs() > 1 || !(sameLeft || sameCentre)) continue;
+        final sameLeft =
+            (f.r.left - last.r.left).abs() < math.max(3, last.size * 0.4);
+        final sameCentre =
+            (f.r.center.dx - last.r.center.dx).abs() <
+            math.max(3, last.size * 0.5);
+        if ((f.size - last.size).abs() > 1 || !(sameLeft || sameCentre))
+          continue;
         group.add(f);
         used[j] = true;
         last = f;
       }
-      var l = double.infinity, t = double.infinity, r = -double.infinity, b = -double.infinity;
+      var l = double.infinity,
+          t = double.infinity,
+          r = -double.infinity,
+          b = -double.infinity;
       for (final g in group) {
         l = math.min(l, g.r.left);
         t = math.min(t, g.r.top);
@@ -240,12 +272,17 @@ class PdfToPptx {
         final spread = lefts.reduce(math.max) - lefts.reduce(math.min);
         if (spread > group.first.size * 0.6) {
           final centres = group.map((g) => g.r.center.dx);
-          if (centres.reduce(math.max) - centres.reduce(math.min) < group.first.size * 0.6) align = 'ctr';
+          if (centres.reduce(math.max) - centres.reduce(math.min) <
+              group.first.size * 0.6)
+            align = 'ctr';
         }
       }
       double pitch = 0;
       if (group.length > 1) {
-        final d = <double>[for (var k = 1; k < group.length; k++) group[k].r.top - group[k - 1].r.top]..sort();
+        final d = <double>[
+          for (var k = 1; k < group.length; k++)
+            group[k].r.top - group[k - 1].r.top,
+        ]..sort();
         pitch = d[d.length ~/ 2];
       }
       final lines = <List<PptxRun>>[];
@@ -297,15 +334,17 @@ class PdfToPptx {
       final size = group.first.size;
       final lineH = pitch > 0 ? pitch : size * 1.2;
       final top = t - math.max(0, lineH - (group.first.r.height)) * 0.6;
-      out.add(PptxText(
-        l,
-        top,
-        (r - l) * 1.04 + 2,
-        math.max(b - top, lineH * group.length),
-        lines,
-        align: align,
-        lineSpacing: pitch > 0 ? pitch : 0,
-      ));
+      out.add(
+        PptxText(
+          l,
+          top,
+          (r - l) * 1.04 + 2,
+          math.max(b - top, lineH * group.length),
+          lines,
+          align: align,
+          lineSpacing: pitch > 0 ? pitch : 0,
+        ),
+      );
     }
     return out;
   }

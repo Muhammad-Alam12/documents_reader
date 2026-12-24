@@ -221,7 +221,9 @@ class StyledSheetReader {
       final cells = <int, XCellV>{};
       s.cells.forEach((k, v) {
         final b = s.bold.contains(k) || (boldFirstRow && k ~/ 100000 == 0);
-        final num = RegExp(r'^[-+]?[\d,]*\.?\d+(E[-+]?\d+)?%?$').hasMatch(v.trim());
+        final num = RegExp(
+          r'^[-+]?[\d,]*\.?\d+(E[-+]?\d+)?%?$',
+        ).hasMatch(v.trim());
         cells[k] = XCellV(v, b ? 1 : 0, number: num);
       });
       final widths = <int, double>{};
@@ -236,12 +238,15 @@ class StyledSheetReader {
           final t = s.cell(r, c);
           if (t.isEmpty) continue;
           // Merged cells do not size their first column.
-          if (s.merges.any((m) => m.firstRow == r && m.firstCol == c && m.colSpan > 1)) {
+          if (s.merges.any(
+            (m) => m.firstRow == r && m.firstCol == c && m.colSpan > 1,
+          )) {
             continue;
           }
-          final m = measure != null
-              ? measure(t, s.bold.contains(SheetData.key(r, c)))
-              : t.length * 5.5;
+          final m =
+              measure != null
+                  ? measure(t, s.bold.contains(SheetData.key(r, c)))
+                  : t.length * 5.5;
           w = math.max(w, m);
         }
         widths[c] = (w + 8).clamp(30.0, 260.0);
@@ -300,14 +305,18 @@ class StyledSheetReader {
   }
 
   Map<String, String> _rels(String part) {
-    final dir = part.contains('/') ? part.substring(0, part.lastIndexOf('/')) : '';
+    final dir =
+        part.contains('/') ? part.substring(0, part.lastIndexOf('/')) : '';
     final name = part.split('/').last;
     final doc = _xml('$dir/_rels/$name.rels');
     final out = <String, String>{};
     if (doc == null) return out;
     for (final r in doc.findAllElements('Relationship', namespaceUri: '*')) {
       if (r.getAttribute('TargetMode') == 'External') continue;
-      out[r.getAttribute('Id') ?? ''] = _resolve(dir, r.getAttribute('Target') ?? '');
+      out[r.getAttribute('Id') ?? ''] = _resolve(
+        dir,
+        r.getAttribute('Target') ?? '',
+      );
     }
     return out;
   }
@@ -329,14 +338,70 @@ class StyledSheetReader {
   final _theme = <int>[];
 
   static const _indexed = [
-    0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF, //
-    0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF,
-    0x800000, 0x008000, 0x000080, 0x808000, 0x800080, 0x008080, 0xC0C0C0, 0x808080,
-    0x9999FF, 0x993366, 0xFFFFCC, 0xCCFFFF, 0x660066, 0xFF8080, 0x0066CC, 0xCCCCFF,
-    0x000080, 0xFF00FF, 0xFFFF00, 0x00FFFF, 0x800080, 0x800000, 0x008080, 0x0000FF,
-    0x00CCFF, 0xCCFFFF, 0xCCFFCC, 0xFFFF99, 0x99CCFF, 0xFF99CC, 0xCC99FF, 0xFFCC99,
-    0x3366FF, 0x33CCCC, 0x99CC00, 0xFFCC00, 0xFF9900, 0xFF6600, 0x666699, 0x969696,
-    0x003366, 0x339966, 0x003300, 0x333300, 0x993300, 0x993366, 0x333399, 0x333333,
+    0x000000,
+    0xFFFFFF,
+    0xFF0000,
+    0x00FF00,
+    0x0000FF,
+    0xFFFF00,
+    0xFF00FF,
+    0x00FFFF, //
+    0x000000,
+    0xFFFFFF,
+    0xFF0000,
+    0x00FF00,
+    0x0000FF,
+    0xFFFF00,
+    0xFF00FF,
+    0x00FFFF,
+    0x800000,
+    0x008000,
+    0x000080,
+    0x808000,
+    0x800080,
+    0x008080,
+    0xC0C0C0,
+    0x808080,
+    0x9999FF,
+    0x993366,
+    0xFFFFCC,
+    0xCCFFFF,
+    0x660066,
+    0xFF8080,
+    0x0066CC,
+    0xCCCCFF,
+    0x000080,
+    0xFF00FF,
+    0xFFFF00,
+    0x00FFFF,
+    0x800080,
+    0x800000,
+    0x008080,
+    0x0000FF,
+    0x00CCFF,
+    0xCCFFFF,
+    0xCCFFCC,
+    0xFFFF99,
+    0x99CCFF,
+    0xFF99CC,
+    0xCC99FF,
+    0xFFCC99,
+    0x3366FF,
+    0x33CCCC,
+    0x99CC00,
+    0xFFCC00,
+    0xFF9900,
+    0xFF6600,
+    0x666699,
+    0x969696,
+    0x003366,
+    0x339966,
+    0x003300,
+    0x333300,
+    0x993300,
+    0x993366,
+    0x333399,
+    0x333333,
   ];
 
   int? _color(XmlElement? e) {
@@ -366,7 +431,8 @@ class StyledSheetReader {
       int ch(int v) => (tint > 0 ? v + (255 - v) * tint : v * (1 + tint))
           .round()
           .clamp(0, 255);
-      base = (ch((base >> 16) & 0xFF) << 16) |
+      base =
+          (ch((base >> 16) & 0xFF) << 16) |
           (ch((base >> 8) & 0xFF) << 8) |
           ch(base & 0xFF);
     }
@@ -379,14 +445,16 @@ class StyledSheetReader {
 
   XWorkbook _read() {
     final theme = _xml('xl/theme/theme1.xml');
-    final scheme = theme?.findAllElements('clrScheme', namespaceUri: '*').firstOrNull;
+    final scheme =
+        theme?.findAllElements('clrScheme', namespaceUri: '*').firstOrNull;
     for (final c in scheme?.childElements ?? const <XmlElement>[]) {
       for (final v in c.childElements) {
-        final hex = v.localName == 'srgbClr'
-            ? int.tryParse(v.getAttribute('val') ?? '', radix: 16)
-            : v.localName == 'sysClr'
-            ? int.tryParse(v.getAttribute('lastClr') ?? '', radix: 16)
-            : null;
+        final hex =
+            v.localName == 'srgbClr'
+                ? int.tryParse(v.getAttribute('val') ?? '', radix: 16)
+                : v.localName == 'sysClr'
+                ? int.tryParse(v.getAttribute('lastClr') ?? '', radix: 16)
+                : null;
         if (hex != null) _theme.add(hex);
       }
     }
@@ -402,13 +470,17 @@ class StyledSheetReader {
     final rels = _rels('xl/workbook.xml');
     final sheets = <XSheetStyled>[];
     final defNames = <String, String>{};
-    for (final d in wb?.findAllElements('definedName', namespaceUri: '*') ?? const <XmlElement>[]) {
+    for (final d
+        in wb?.findAllElements('definedName', namespaceUri: '*') ??
+            const <XmlElement>[]) {
       if (_a(d, 'name') == '_xlnm.Print_Area') {
         defNames[_a(d, 'localSheetId') ?? ''] = d.innerText;
       }
     }
     var idx = 0;
-    for (final s in wb?.findAllElements('sheet', namespaceUri: '*') ?? const <XmlElement>[]) {
+    for (final s
+        in wb?.findAllElements('sheet', namespaceUri: '*') ??
+            const <XmlElement>[]) {
       final id = _a(s, 'id');
       final path = rels[id];
       final state = _a(s, 'state');
@@ -416,17 +488,20 @@ class StyledSheetReader {
       if (path == null || state == 'hidden' || state == 'veryHidden') continue;
       final doc = _xml(path);
       if (doc == null) continue;
-      sheets.add(_sheet(
-        _a(s, 'name') ?? 'Sheet',
-        path,
-        doc,
-        shared,
-        styles,
-        date1904,
-        defNames[local],
-      ));
+      sheets.add(
+        _sheet(
+          _a(s, 'name') ?? 'Sheet',
+          path,
+          doc,
+          shared,
+          styles,
+          date1904,
+          defNames[local],
+        ),
+      );
     }
-    if (sheets.isEmpty) throw const FormatException('This workbook has no worksheets');
+    if (sheets.isEmpty)
+      throw const FormatException('This workbook has no worksheets');
     return XWorkbook(sheets, styles);
   }
 
@@ -473,13 +548,16 @@ class StyledSheetReader {
       final f = fl < fills.length ? fills[fl] : null;
       final pf = _c(f, 'patternFill');
       if (pf != null) {
-        final type = _a(pf, 'patternType') ?? (_c(pf, 'fgColor') != null ? 'solid' : 'none');
+        final type =
+            _a(pf, 'patternType') ??
+            (_c(pf, 'fgColor') != null ? 'solid' : 'none');
         if (type != 'none') {
           fill = _color(_c(pf, 'fgColor')) ?? _color(_c(pf, 'bgColor'));
           if (type != 'solid' && fill != null) {
             // Patterns: a lighter mix of the colour.
             int ch(int v) => (v + (255 - v) * 0.5).round();
-            fill = (ch((fill >> 16) & 0xFF) << 16) |
+            fill =
+                (ch((fill >> 16) & 0xFF) << 16) |
                 (ch((fill >> 8) & 0xFF) << 8) |
                 ch(fill & 0xFF);
           }
@@ -491,13 +569,23 @@ class StyledSheetReader {
       }
       final b = bi < borders.length ? borders[bi] : null;
       RBorder? side(String n) {
-        final e = _c(b, n) ?? (n == 'left' ? _c(b, 'start') : n == 'right' ? _c(b, 'end') : null);
+        final e =
+            _c(b, n) ??
+            (n == 'left'
+                ? _c(b, 'start')
+                : n == 'right'
+                ? _c(b, 'end')
+                : null);
         final st = _a(e, 'style');
         if (e == null || st == null || st == 'none') return null;
         final w = switch (st) {
           'hair' => 0.25,
           'thin' || 'dashed' || 'dotted' || 'dashDot' || 'dashDotDot' => 0.5,
-          'medium' || 'mediumDashed' || 'mediumDashDot' || 'mediumDashDotDot' || 'slantDashDot' => 1.0,
+          'medium' ||
+          'mediumDashed' ||
+          'mediumDashDot' ||
+          'mediumDashDotDot' ||
+          'slantDashDot' => 1.0,
           'thick' => 1.5,
           'double' => 0.5,
           _ => 0.5,
@@ -505,11 +593,12 @@ class StyledSheetReader {
         return RBorder(
           width: w,
           color: _color(_c(e, 'color')) ?? 0x000000,
-          style: st == 'double'
-              ? 'double'
-              : st.contains('ash')
-              ? 'dashed'
-              : (st == 'dotted' || st == 'hair' ? 'dotted' : 'single'),
+          style:
+              st == 'double'
+                  ? 'double'
+                  : st.contains('ash')
+                  ? 'dashed'
+                  : (st == 'dotted' || st == 'hair' ? 'dotted' : 'single'),
         );
       }
 
@@ -563,7 +652,8 @@ class StyledSheetReader {
     // cell padding (Calibri 11: 7 px per character), 96 px per inch.
     double chars(double w) => (w * 7).roundToDouble() * 0.75;
     final defaultColWidth = defW != null ? chars(defW) : (baseW * 7 + 8) * 0.75;
-    final defaultRowHeight = double.tryParse(_a(fmt, 'defaultRowHeight') ?? '') ?? 15;
+    final defaultRowHeight =
+        double.tryParse(_a(fmt, 'defaultRowHeight') ?? '') ?? 15;
     final colWidths = <int, double>{};
     final colStyles = <int, int>{};
     for (final col in root.findAllElements('col', namespaceUri: '*')) {
@@ -675,11 +765,17 @@ class StyledSheetReader {
       11 => (419.5, 595.3),
       _ => (595.3, 841.9),
     };
-    double inch(String k, double d) => (double.tryParse(_a(pm, k) ?? '') ?? d) * 72;
+    double inch(String k, double d) =>
+        (double.tryParse(_a(pm, k) ?? '') ?? d) * 72;
     bool yes(XmlElement? e, String k) => _a(e, k) == '1' || _a(e, k) == 'true';
     (int, int, int, int)? area;
     if (printArea != null) {
-      final part = printArea.split(',').first.split('!').last.replaceAll(r'$', '');
+      final part = printArea
+          .split(',')
+          .first
+          .split('!')
+          .last
+          .replaceAll(r'$', '');
       final ab = part.split(':');
       if (ab.length == 2) {
         final a = parseCellRef(ab[0]), b = parseCellRef(ab[1]);
@@ -687,7 +783,8 @@ class StyledSheetReader {
       }
     }
     final orient = _a(ps, 'orientation');
-    final view = root.findAllElements('sheetView', namespaceUri: '*').firstOrNull;
+    final view =
+        root.findAllElements('sheetView', namespaceUri: '*').firstOrNull;
     final sheet = XSheetStyled(
       name: name,
       cells: cells,
@@ -699,7 +796,10 @@ class StyledSheetReader {
       defaultRowHeight: defaultRowHeight,
       merges: merges,
       print: XPrint(
-        landscape: orient == null || orient == 'default' ? null : orient == 'landscape',
+        landscape:
+            orient == null || orient == 'default'
+                ? null
+                : orient == 'landscape',
         fitToPage: yes(spr, 'fitToPage'),
         fitWidth: int.tryParse(_a(ps, 'fitToWidth') ?? '') ?? 1,
         fitHeight: int.tryParse(_a(ps, 'fitToHeight') ?? '') ?? 1,
@@ -800,14 +900,20 @@ class StyledSheetReader {
           continue;
       }
       if (w <= 0 || h <= 0) continue;
-      final blip = a.descendants.whereType<XmlElement>().where((e) => e.localName == 'blip').firstOrNull;
+      final blip =
+          a.descendants
+              .whereType<XmlElement>()
+              .where((e) => e.localName == 'blip')
+              .firstOrNull;
       if (blip != null) {
         final target = drels[_a(blip, 'embed')];
         final b = target == null ? null : _bytes(target);
         if (b != null) out.add(XPicture(b, x, y, w, h));
         continue;
       }
-      final chart = a.descendants.whereType<XmlElement>().any((e) => e.localName == 'chart');
+      final chart = a.descendants.whereType<XmlElement>().any(
+        (e) => e.localName == 'chart',
+      );
       if (chart) out.add(XPicture(Uint8List(0), x, y, w, h, alt: 'Chart'));
     }
     return out;
@@ -874,7 +980,11 @@ class NumFmt {
 
   static String _general(double v) {
     if (v.abs() >= 1e11 || (v != 0 && v.abs() < 1e-9)) {
-      return v.toStringAsExponential(5).replaceFirst(RegExp(r'\.?0+e'), 'E').replaceFirst('E', 'E+').replaceFirst('E+-', 'E-');
+      return v
+          .toStringAsExponential(5)
+          .replaceFirst(RegExp(r'\.?0+e'), 'E')
+          .replaceFirst('E', 'E+')
+          .replaceFirst('E+-', 'E-');
     }
     final s = formatNumber(double.parse(v.toStringAsPrecision(11)));
     return s;
@@ -893,7 +1003,10 @@ class NumFmt {
       sec = sections[2];
     }
     int? color;
-    final cm = RegExp(r'\[(Red|Blue|Green|Black|White|Yellow|Magenta|Cyan)\]', caseSensitive: false).firstMatch(sec);
+    final cm = RegExp(
+      r'\[(Red|Blue|Green|Black|White|Yellow|Magenta|Cyan)\]',
+      caseSensitive: false,
+    ).firstMatch(sec);
     if (cm != null) {
       color = switch (cm[1]!.toLowerCase()) {
         'red' => 0xFF0000,
@@ -907,9 +1020,15 @@ class NumFmt {
       };
     }
     // Drop colours, conditions and locale tags.
-    sec = sec.replaceAll(RegExp(r'\[(?!h\]|hh\]|m\]|mm\]|s\]|ss\])[^\]]*\]', caseSensitive: false), '');
-    final bare = sec.replaceAll(RegExp(r'"[^"]*"'), '').replaceAll(RegExp(r'\\.'), '');
-    final isDate = RegExp(r'[dmyhs]', caseSensitive: false).hasMatch(bare) &&
+    sec = sec.replaceAll(
+      RegExp(r'\[(?!h\]|hh\]|m\]|mm\]|s\]|ss\])[^\]]*\]', caseSensitive: false),
+      '',
+    );
+    final bare = sec
+        .replaceAll(RegExp(r'"[^"]*"'), '')
+        .replaceAll(RegExp(r'\\.'), '');
+    final isDate =
+        RegExp(r'[dmyhs]', caseSensitive: false).hasMatch(bare) &&
         !RegExp(r'[0#?]').hasMatch(bare.replaceAll(RegExp(r'ss\.0+'), 'ss'));
     if (isDate) return (_date(value, sec, date1904), color);
     if (bare.trim() == '@') return (_general(v), color);
@@ -971,7 +1090,9 @@ class NumFmt {
     String pat;
     String pre, post;
     final masked = _maskQuotes(sec);
-    final mm = RegExp(r'[0#?][0#?,.\s]*(?:/[0#?]+)?(?:[eE][+-][0#]+)?').firstMatch(masked);
+    final mm = RegExp(
+      r'[0#?][0#?,.\s]*(?:/[0#?]+)?(?:[eE][+-][0#]+)?',
+    ).firstMatch(masked);
     if (mm == null) return _lit(sec).replaceAll('@', _general(v));
     pat = sec.substring(mm.start, mm.end).trimRight();
     pre = _lit(sec.substring(0, mm.start));
@@ -998,11 +1119,13 @@ class NumFmt {
         mv = mv / math.pow(10, e);
       }
       final ed = pat.substring(eIdx + 2).length;
-      body = '${mv.toStringAsFixed(dec)}E${e < 0 ? '-' : '+'}${e.abs().toString().padLeft(ed, '0')}';
+      body =
+          '${mv.toStringAsFixed(dec)}E${e < 0 ? '-' : '+'}${e.abs().toString().padLeft(ed, '0')}';
     } else if (pat.contains('/')) {
       final whole = x.truncate();
       final frac = x - whole;
-      final denDigits = pat.split('/').last.replaceAll(RegExp(r'[^0#?]'), '').length;
+      final denDigits =
+          pat.split('/').last.replaceAll(RegExp(r'[^0#?]'), '').length;
       final maxDen = math.pow(10, denDigits).toInt() - 1;
       var bestN = 0, bestD = 1;
       var bestErr = 1.0;
@@ -1015,7 +1138,10 @@ class NumFmt {
           bestD = d;
         }
       }
-      body = bestN == 0 ? '$whole' : (whole == 0 ? '$bestN/$bestD' : '$whole $bestN/$bestD');
+      body =
+          bestN == 0
+              ? '$whole'
+              : (whole == 0 ? '$bestN/$bestD' : '$whole $bestN/$bestD');
     } else {
       final parts = pat.split('.');
       final intPat = parts[0];
@@ -1025,7 +1151,9 @@ class NumFmt {
       var s = x.abs().toStringAsFixed(maxDec);
       if (maxDec > minDec && s.contains('.')) {
         var cut = s.length;
-        while (cut > 0 && s[cut - 1] == '0' && s.length - cut < maxDec - minDec) {
+        while (cut > 0 &&
+            s[cut - 1] == '0' &&
+            s.length - cut < maxDec - minDec) {
           cut--;
         }
         s = s.substring(0, cut);
@@ -1036,13 +1164,18 @@ class NumFmt {
       final minInt = intPat.replaceAll(RegExp(r'[^0]'), '').length;
       ip = ip.padLeft(minInt, '0');
       if (minInt == 0 && ip == '0' && (dp.isNotEmpty || maxDec > 0)) ip = '';
-      if (minInt == 0 && ip == '0' && maxDec == 0 && x.abs() < 0.5) ip = intPat.contains('#') ? '' : ip;
+      if (minInt == 0 && ip == '0' && maxDec == 0 && x.abs() < 0.5)
+        ip = intPat.contains('#') ? '' : ip;
       if (intPat.contains(',')) {
-        ip = ip.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+        ip = ip.replaceAllMapped(
+          RegExp(r'(\d)(?=(\d{3})+$)'),
+          (m) => '${m[1]},',
+        );
       }
       body = dp.isEmpty ? ip : '$ip.$dp';
       if (body.isEmpty) body = '0';
-      if (x < 0 && body.replaceAll(RegExp(r'[0.,]'), '').isNotEmpty) body = '-$body';
+      if (x < 0 && body.replaceAll(RegExp(r'[0.,]'), '').isNotEmpty)
+        body = '-$body';
     }
     return '$pre$body$post'.trimRight();
   }
@@ -1074,10 +1207,19 @@ class NumFmt {
     'January', 'February', 'March', 'April', 'May', 'June', 'July', //
     'August', 'September', 'October', 'November', 'December',
   ];
-  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  static const _days = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
 
   static String _date(double v, String sec, bool date1904) {
-    final base = date1904 ? DateTime.utc(1904, 1, 1) : DateTime.utc(1899, 12, 30);
+    final base =
+        date1904 ? DateTime.utc(1904, 1, 1) : DateTime.utc(1899, 12, 30);
     final d = base.add(Duration(milliseconds: (v * 86400000).round()));
     final ampm = RegExp(r'AM/PM|A/P', caseSensitive: false).hasMatch(sec);
     final out = StringBuffer();
@@ -1110,13 +1252,15 @@ class NumFmt {
         i += 3;
         continue;
       }
-      if ((m = RegExp(r'^\[h+\]', caseSensitive: false).firstMatch(rest)) != null) {
+      if ((m = RegExp(r'^\[h+\]', caseSensitive: false).firstMatch(rest)) !=
+          null) {
         out.write((v * 24).floor());
         i += m!.end;
         prevWasHour = true;
         continue;
       }
-      if ((m = RegExp(r'^\[m+\]', caseSensitive: false).firstMatch(rest)) != null) {
+      if ((m = RegExp(r'^\[m+\]', caseSensitive: false).firstMatch(rest)) !=
+          null) {
         out.write((v * 1440).floor());
         i += m!.end;
         continue;
@@ -1165,12 +1309,15 @@ class NumFmt {
         i += n;
         continue;
       }
-      if ((m = RegExp(r'^s+(\.0+)?', caseSensitive: false).firstMatch(rest)) != null) {
+      if ((m = RegExp(r'^s+(\.0+)?', caseSensitive: false).firstMatch(rest)) !=
+          null) {
         final secs = d.second + d.millisecond / 1000;
         final dec = m!.group(1)?.length ?? 0;
-        out.write(dec > 1
-            ? secs.toStringAsFixed(dec - 1).padLeft(dec + 2, '0')
-            : two(d.second));
+        out.write(
+          dec > 1
+              ? secs.toStringAsFixed(dec - 1).padLeft(dec + 2, '0')
+              : two(d.second),
+        );
         i += m.end;
         continue;
       }

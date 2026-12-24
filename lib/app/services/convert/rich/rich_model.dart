@@ -337,7 +337,10 @@ class RTable extends RBlock {
 }
 
 class RPageBreak extends RBlock {
-  const RPageBreak();
+  /// A column break (v1.0.20): the next column, or a new page after the
+  /// last column.
+  final bool column;
+  const RPageBreak({this.column = false});
 }
 
 /// Paper, margins and headers/footers of a run of pages.
@@ -363,6 +366,10 @@ class RSection {
   final int columns;
   final double columnSpace;
 
+  /// Starts on the same page as the section before it (Word's continuous
+  /// section break), e.g. a two-column part under a one-column title.
+  final bool continuous;
+
   const RSection({
     this.pageWidth = 595.3,
     this.pageHeight = 841.9,
@@ -382,6 +389,7 @@ class RSection {
     this.blocks = const [],
     this.pageStart,
     this.background,
+    this.continuous = false,
     this.columns = 1,
     this.columnSpace = 36,
   });

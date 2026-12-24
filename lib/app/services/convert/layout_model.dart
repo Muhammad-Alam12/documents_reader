@@ -48,11 +48,29 @@ class LayoutModel {
   static const asset = 'assets/models/pp_doclayout_s.onnx';
   static const size = 480;
   static const labels = [
-    'paragraph_title', 'image', 'text', 'number', 'abstract', 'content',
-    'figure_title', 'formula', 'table', 'table_title', 'reference',
-    'doc_title', 'footnote', 'header', 'algorithm', 'footer', 'seal',
-    'chart_title', 'chart', 'formula_number', 'header_image',
-    'footer_image', 'aside_text',
+    'paragraph_title',
+    'image',
+    'text',
+    'number',
+    'abstract',
+    'content',
+    'figure_title',
+    'formula',
+    'table',
+    'table_title',
+    'reference',
+    'doc_title',
+    'footnote',
+    'header',
+    'algorithm',
+    'footer',
+    'seal',
+    'chart_title',
+    'chart',
+    'formula_number',
+    'header_image',
+    'footer_image',
+    'aside_text',
   ];
 
   /// Lowest score kept (the graph already drops < 0.3).
@@ -164,7 +182,9 @@ class LayoutModel {
       final outNames = session.outputNames;
       final dets = outs[outNames[0]]!;
       final flat =
-          (await dets.asFlattenedList()).map((e) => (e as num).toDouble()).toList();
+          (await dets.asFlattenedList())
+              .map((e) => (e as num).toDouble())
+              .toList();
       var count = flat.length ~/ 6;
       if (outNames.length > 1 && outs[outNames[1]] != null) {
         final n = await outs[outNames[1]]!.asFlattenedList();

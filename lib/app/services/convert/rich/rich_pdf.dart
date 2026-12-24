@@ -56,9 +56,8 @@ class RichBox {
   final _Engine _e;
 
   /// Height of [blocks] laid out [width] wide.
-  double height(List<RBlock> blocks, double width) => _e
-      ._layoutBlocks(blocks, width)
-      .fold<double>(0, (a, b) => a + b.height);
+  double height(List<RBlock> blocks, double width) =>
+      _e._layoutBlocks(blocks, width).fold<double>(0, (a, b) => a + b.height);
 
   /// Width of the widest line of [blocks] (for text that does not wrap).
   double naturalWidth(List<RBlock> blocks) {
@@ -244,14 +243,36 @@ class _Engine {
   int column = 0;
   bool atTop = true;
 
+  /// Where the current columns start (the body top, or below the part of
+  /// the page a continuous section break left above them), and the lowest
+  /// y any column reached.
+  double colTop = 0, colMax = 0;
+
   void run(RDoc doc) {
     final sections =
         doc.sections.isEmpty ? [const RSection(blocks: [])] : doc.sections;
     for (var i = 0; i < sections.length; i++) {
       secIndex = i;
+      final prev = i > 0 ? sec : sections[i];
       sec = sections[i];
-      _newPage(firstOfSection: true);
+      if (i > 0 &&
+          sec.continuous &&
+          pages.isNotEmpty &&
+          (prev.pageWidth - sec.pageWidth).abs() < 1 &&
+          (prev.pageHeight - sec.pageHeight).abs() < 1) {
+        // Same page: start below everything placed so far.
+        y = math.max(y, colMax);
+        colTop = y;
+        colMax = y;
+        column = 0;
+        width = _colWidth;
+        left = sec.marginLeft;
+        if (bottom - y < 24) _newPage(firstOfSection: true);
+      } else {
+        _newPage(firstOfSection: true);
+      }
       _flow(sec.blocks);
+      colMax = math.max(colMax, y);
     }
     _number();
     _render();
@@ -308,15 +329,18 @@ class _Engine {
     width = _colWidth;
     left = sec.marginLeft;
     y = top;
+    colTop = top;
+    colMax = top;
     atTop = true;
   }
 
   /// Next column, or a new page.
   void _break() {
     if (column + 1 < sec.columns) {
+      colMax = math.max(colMax, y);
       column++;
       left = sec.marginLeft + column * (_colWidth + sec.columnSpace);
-      y = top;
+      y = colTop;
       atTop = true;
       return;
     }
@@ -329,8 +353,12 @@ class _Engine {
     for (var i = 0; i < blocks.length; i++) {
       final b = blocks[i];
       switch (b) {
-        case RPageBreak _:
-          _newPage();
+        case RPageBreak br:
+          if (br.column) {
+            _break();
+          } else {
+            _newPage();
+          }
         case RPara p:
           if (p.pageBreakBefore && !atTop) _newPage();
           final laid = _layoutPara(p, width);
@@ -382,18 +410,16 @@ class _Engine {
       final rtl = p.rtl || _rtlRe.hasMatch(text);
       final style = p.runs.firstOrNull?.style ?? p.markStyle;
       page.add(2, (g, c) {
-        final fmt =
-            PdfStringFormat(
-                alignment: switch (p.align) {
-                  'center' => PdfTextAlignment.center,
-                  'right' => PdfTextAlignment.right,
-                  'both' => PdfTextAlignment.justify,
-                  _ => rtl ? PdfTextAlignment.right : PdfTextAlignment.left,
-                },
-                textDirection:
-                    rtl ? PdfTextDirection.rightToLeft : PdfTextDirection.none,
-              )
-              ..complexScript = !rtl;
+        final fmt = PdfStringFormat(
+          alignment: switch (p.align) {
+            'center' => PdfTextAlignment.center,
+            'right' => PdfTextAlignment.right,
+            'both' => PdfTextAlignment.justify,
+            _ => rtl ? PdfTextAlignment.right : PdfTextAlignment.left,
+          },
+          textDirection:
+              rtl ? PdfTextDirection.rightToLeft : PdfTextDirection.none,
+        )..complexScript = !rtl;
         g.drawString(
           text,
           f.font,
@@ -479,17 +505,20 @@ class _Engine {
       final contentW = s.pageWidth - s.marginLeft - s.marginRight;
       final contentH = s.pageHeight - s.marginTop - s.marginBottom;
       double x, yy;
-      final baseX = f.relX == 'page' ? 0.0 : (f.relX == 'margin' ? s.marginLeft : left);
-      final spanX = f.relX == 'page' ? s.pageWidth : (f.relX == 'margin' ? contentW : width);
+      final baseX =
+          f.relX == 'page' ? 0.0 : (f.relX == 'margin' ? s.marginLeft : left);
+      final spanX =
+          f.relX == 'page'
+              ? s.pageWidth
+              : (f.relX == 'margin' ? contentW : width);
       x = switch (f.alignX) {
         'center' => baseX + (spanX - f.width) / 2,
         'right' => baseX + spanX - f.width,
         'left' => baseX,
         _ => baseX + f.x,
       };
-      final baseY = f.relY == 'page'
-          ? 0.0
-          : (f.relY == 'margin' ? s.marginTop : paraTop);
+      final baseY =
+          f.relY == 'page' ? 0.0 : (f.relY == 'margin' ? s.marginTop : paraTop);
       final spanY = f.relY == 'page' ? s.pageHeight : contentH;
       yy = switch (f.alignY) {
         'center' => baseY + (spanY - f.height) / 2,
@@ -696,20 +725,15 @@ class _Engine {
                 math.max(10, lp.width - p.indentLeft - p.indentRight),
                 lp.complexHeight + 4,
               ),
-              format:
-                  PdfStringFormat(
-                      alignment: switch (p.align) {
-                        'center' => PdfTextAlignment.center,
-                        'right' => PdfTextAlignment.right,
-                        _ =>
-                          rtl ? PdfTextAlignment.right : PdfTextAlignment.left,
-                      },
-                      textDirection:
-                          rtl
-                              ? PdfTextDirection.rightToLeft
-                              : PdfTextDirection.none,
-                    )
-                    ..complexScript = !rtl,
+              format: PdfStringFormat(
+                alignment: switch (p.align) {
+                  'center' => PdfTextAlignment.center,
+                  'right' => PdfTextAlignment.right,
+                  _ => rtl ? PdfTextAlignment.right : PdfTextAlignment.left,
+                },
+                textDirection:
+                    rtl ? PdfTextDirection.rightToLeft : PdfTextDirection.none,
+              )..complexScript = !rtl,
             );
             yy += lp.complexHeight;
           } else {
@@ -780,15 +804,26 @@ class _Engine {
         _image(
           g,
           it.image!.bytes,
-          Rect.fromLTWH(ox + it.x, base - it.image!.height, it.w, it.image!.height),
+          Rect.fromLTWH(
+            ox + it.x,
+            base - it.image!.height,
+            it.w,
+            it.image!.height,
+          ),
         );
         continue;
       }
       if (it.space || it.tab || it.br || it.f == null) {
         if (it.tab && it.text.isNotEmpty) {
           // Tab leader dots.
-          _drawText(g, it.text, it.f ?? fonts.primary(null, it.s.size), it.s,
-              ox + it.x, base);
+          _drawText(
+            g,
+            it.text,
+            it.f ?? fonts.primary(null, it.s.size),
+            it.s,
+            ox + it.x,
+            base,
+          );
         }
         continue;
       }
@@ -798,8 +833,11 @@ class _Engine {
       _drawText(g, text, it.f!, it.s, ox + it.x, base - it.rise);
     }
     // Underline / strikethrough, joined across the spaces between words.
-    void decorate(bool Function(RStyle) on, double Function(_Item) yOf,
-        {bool doubled = false}) {
+    void decorate(
+      bool Function(RStyle) on,
+      double Function(_Item) yOf, {
+      bool doubled = false,
+    }) {
       var i = 0;
       final items = line.items;
       while (i < items.length) {
@@ -818,21 +856,32 @@ class _Engine {
         final a = items[i], b = items[last];
         final size = a.s.size;
         final yy = yOf(a);
-        final pen = PdfPen(_pc(a.s.color ?? 0),
-            width: math.max(0.5, size * 0.055));
+        final pen = PdfPen(
+          _pc(a.s.color ?? 0),
+          width: math.max(0.5, size * 0.055),
+        );
         g.drawLine(pen, Offset(ox + a.x, yy), Offset(ox + b.x + b.w, yy));
         if (doubled) {
           final d = math.max(1.2, size * 0.1);
-          g.drawLine(pen, Offset(ox + a.x, yy + d), Offset(ox + b.x + b.w, yy + d));
+          g.drawLine(
+            pen,
+            Offset(ox + a.x, yy + d),
+            Offset(ox + b.x + b.w, yy + d),
+          );
         }
         i = last + 1;
       }
     }
 
-    decorate((s) => s.underline && !s.doubleUnderline,
-        (it) => base - it.rise + it.s.size * 0.12);
-    decorate((s) => s.doubleUnderline,
-        (it) => base - it.rise + it.s.size * 0.1, doubled: true);
+    decorate(
+      (s) => s.underline && !s.doubleUnderline,
+      (it) => base - it.rise + it.s.size * 0.12,
+    );
+    decorate(
+      (s) => s.doubleUnderline,
+      (it) => base - it.rise + it.s.size * 0.1,
+      doubled: true,
+    );
     decorate((s) => s.strike, (it) => base - it.rise - it.s.size * 0.27);
     // Links.
     for (final it in line.items) {
@@ -870,9 +919,10 @@ class _Engine {
         f.font,
         brush: PdfSolidBrush(_pc(s.color ?? 0)),
         bounds: Rect.fromLTWH(x, baseline - f.ascent, 0, 0),
-        format: s.spacing != 0
-            ? (PdfStringFormat()..characterSpacing = s.spacing)
-            : null,
+        format:
+            s.spacing != 0
+                ? (PdfStringFormat()..characterSpacing = s.spacing)
+                : null,
       );
     } catch (_) {}
   }
@@ -921,16 +971,23 @@ class _Engine {
   _LPara _layoutParaRaw(RPara p, double w) {
     final raw = p.text;
     if (_complexRe.hasMatch(raw)) {
-      final text = p.label != null && p.label!.isNotEmpty
-          ? '${p.label} $raw'
-          : raw;
-      final st = p.runs.firstWhere(
-        (r) => r.text.trim().isNotEmpty,
-        orElse: () => RRun('', p.markStyle),
-      ).style;
+      final text =
+          p.label != null && p.label!.isNotEmpty ? '${p.label} $raw' : raw;
+      final st =
+          p.runs
+              .firstWhere(
+                (r) => r.text.trim().isNotEmpty,
+                orElse: () => RRun('', p.markStyle),
+              )
+              .style;
       // The font that has most of the paragraph's characters.
-      final pieces = fonts.split(text, st.font, st.size,
-          bold: st.bold, italic: st.italic);
+      final pieces = fonts.split(
+        text,
+        st.font,
+        st.size,
+        bold: st.bold,
+        italic: st.italic,
+      );
       var best = pieces.first.$2;
       var bestLen = -1;
       final byFont = <ResolvedFont, int>{};
@@ -946,23 +1003,37 @@ class _Engine {
       final inner = math.max(10.0, w - p.indentLeft - p.indentRight);
       double h;
       try {
-        h = best.font
-            .measureString(
-              text,
-              layoutArea: Size(inner, 0),
-              format: PdfStringFormat(
-                textDirection:
-                    rtl ? PdfTextDirection.rightToLeft : PdfTextDirection.none,
-              )..complexScript = !rtl,
-            )
-            .height;
+        h =
+            best.font
+                .measureString(
+                  text,
+                  layoutArea: Size(inner, 0),
+                  format: PdfStringFormat(
+                    textDirection:
+                        rtl
+                            ? PdfTextDirection.rightToLeft
+                            : PdfTextDirection.none,
+                  )..complexScript = !rtl,
+                )
+                .height;
       } catch (_) {
         h = best.lineHeight * (text.split('\n').length);
       }
       final lineH = best.lineHeight * (p.lineRule == 'auto' ? p.line : 1);
-      h = math.max(h * (p.lineRule == 'auto' ? math.max(1.0, p.line) : 1), lineH);
-      return _LPara(p, const [], w, p.spaceBefore, p.spaceAfter,
-          complexText: text, complexFont: best, complexHeight: h + 2);
+      h = math.max(
+        h * (p.lineRule == 'auto' ? math.max(1.0, p.line) : 1),
+        lineH,
+      );
+      return _LPara(
+        p,
+        const [],
+        w,
+        p.spaceBefore,
+        p.spaceAfter,
+        complexText: text,
+        complexFont: best,
+        complexHeight: h + 2,
+      );
     }
 
     // Items.
@@ -977,8 +1048,9 @@ class _Engine {
           ih = ih * maxW / iw;
           iw = maxW;
         }
-        items.add(_Item('', null, s, iw,
-            image: RImage(im.bytes, iw, ih, alt: im.alt)));
+        items.add(
+          _Item('', null, s, iw, image: RImage(im.bytes, iw, ih, alt: im.alt)),
+        );
         continue;
       }
       var size = s.size;
@@ -987,17 +1059,19 @@ class _Engine {
         size = s.size * 0.65;
         rise = s.vertAlign > 0 ? s.size * 0.33 : -s.size * 0.14;
       }
-      var t = run.field == RField.page
-          ? '99'
-          : run.field == RField.pages
-          ? '99'
-          : run.text;
+      var t =
+          run.field == RField.page
+              ? '99'
+              : run.field == RField.pages
+              ? '99'
+              : run.text;
       if (s.caps || s.smallCaps) t = t.toUpperCase();
       if (s.smallCaps && !s.caps) size *= 0.85;
       if (run.field != null) {
         final f = fonts.primary(s.font, size, bold: s.bold, italic: s.italic);
-        items.add(_Item(t, f, s, fonts.width(t, f),
-            field: run.field, rise: rise));
+        items.add(
+          _Item(t, f, s, fonts.width(t, f), field: run.field, rise: rise),
+        );
         continue;
       }
       final tokens = RegExp(r'\n|\t| +|[^ \t\n]+').allMatches(t);
@@ -1012,8 +1086,13 @@ class _Engine {
           final sw = _spaceWidth(f) + s.spacing;
           items.add(_Item(tok, f, s, sw * tok.length, space: true));
         } else {
-          for (final (piece, f)
-              in fonts.split(tok, s.font, size, bold: s.bold, italic: s.italic)) {
+          for (final (piece, f) in fonts.split(
+            tok,
+            s.font,
+            size,
+            bold: s.bold,
+            italic: s.italic,
+          )) {
             final pw = fonts.width(piece, f) + s.spacing * piece.length;
             items.add(_Item(piece, f, s, pw, rise: rise));
           }
@@ -1024,15 +1103,24 @@ class _Engine {
     final textW = math.max(10.0, w - p.indentLeft - p.indentRight);
     final lines = <_Line>[];
     final mark = p.markStyle;
-    final markFont = fonts.primary(mark.font, mark.size,
-        bold: mark.bold, italic: mark.italic);
+    final markFont = fonts.primary(
+      mark.font,
+      mark.size,
+      bold: mark.bold,
+      italic: mark.italic,
+    );
 
     // Label (list number / bullet) in the hanging indent.
     _Item? label;
     if (p.label != null && p.label!.isNotEmpty) {
       final ls = p.labelStyle ?? mark;
-      final pieces = fonts.split(p.label!, ls.font, ls.size,
-          bold: ls.bold, italic: ls.italic);
+      final pieces = fonts.split(
+        p.label!,
+        ls.font,
+        ls.size,
+        bold: ls.bold,
+        italic: ls.italic,
+      );
       final f = pieces.first.$2;
       label = _Item(p.label!, f, ls, fonts.width(p.label!, f));
     }
@@ -1053,7 +1141,12 @@ class _Engine {
           x = 0; // text at the indent: the hanging area acts as a tab
         } else {
           // Next default tab after the label.
-          final tabs = p.tabs.map((t) => t.pos - p.indentLeft).where((t) => t > after + 1).toList()..sort();
+          final tabs =
+              p.tabs
+                  .map((t) => t.pos - p.indentLeft)
+                  .where((t) => t > after + 1)
+                  .toList()
+                ..sort();
           x = tabs.isNotEmpty ? tabs.first : _nextDefaultTab(after + 1, p);
           if (p.firstLine < 0 && x > 0 && after < 0) x = 0;
         }
@@ -1085,17 +1178,23 @@ class _Engine {
             it.w = tabW.$1;
           }
           final leader = tabW?.$2 ?? 'none';
-          final lead = leader == 'dot'
-              ? '.'
-              : leader == 'hyphen'
-              ? '-'
-              : leader == 'underscore'
-              ? '_'
-              : '';
+          final lead =
+              leader == 'dot'
+                  ? '.'
+                  : leader == 'hyphen'
+                  ? '-'
+                  : leader == 'underscore'
+                  ? '_'
+                  : '';
           final tabItem = _Item(
             lead.isEmpty
                 ? ''
-                : lead * math.max(0, (it.w / math.max(1, fonts.width(lead, it.f!))).floor() - 1),
+                : lead *
+                    math.max(
+                      0,
+                      (it.w / math.max(1, fonts.width(lead, it.f!))).floor() -
+                          1,
+                    ),
             it.f,
             it.s,
             it.w,
@@ -1115,14 +1214,17 @@ class _Engine {
           ww += items[j].w;
           j++;
         }
-        if (x + ww > textW + 0.01 && lineItems.any((e) => e.isWordPart && e != label)) {
+        if (x + ww > textW + 0.01 &&
+            lineItems.any((e) => e.isWordPart && e != label)) {
           break; // wrap before this word
         }
         if (x + ww > textW + 0.01 && ww > textW - math.max(0, start)) {
           // A word longer than the line: break it by characters.
           for (var k = i; k < j; k++) {
             final part = items[k];
-            if (part.image != null || x + part.w <= textW || part.text.length <= 1) {
+            if (part.image != null ||
+                x + part.w <= textW ||
+                part.text.length <= 1) {
               part.x = x;
               lineItems.add(part);
               x += part.w;
@@ -1133,10 +1235,20 @@ class _Engine {
                 x + fonts.width(part.text.substring(0, cut), part.f!) > textW) {
               cut--;
             }
-            final head = _Item(part.text.substring(0, cut), part.f, part.s,
-                fonts.width(part.text.substring(0, cut), part.f!), rise: part.rise);
-            final tail = _Item(part.text.substring(cut), part.f, part.s,
-                fonts.width(part.text.substring(cut), part.f!), rise: part.rise);
+            final head = _Item(
+              part.text.substring(0, cut),
+              part.f,
+              part.s,
+              fonts.width(part.text.substring(0, cut), part.f!),
+              rise: part.rise,
+            );
+            final tail = _Item(
+              part.text.substring(cut),
+              part.f,
+              part.s,
+              fonts.width(part.text.substring(cut), part.f!),
+              rise: part.rise,
+            );
             head.x = x;
             lineItems.add(head);
             x += head.w;
@@ -1160,12 +1272,23 @@ class _Engine {
       while (lineItems.isNotEmpty && lineItems.last.space) {
         lineItems.removeLast();
       }
-      final contentW = lineItems.isEmpty
-          ? 0.0
-          : lineItems.map((e) => e.x + e.w).reduce(math.max);
+      final contentW =
+          lineItems.isEmpty
+              ? 0.0
+              : lineItems.map((e) => e.x + e.w).reduce(math.max);
       final isLast = i >= items.length;
-      lines.add(_finishLine(lineItems, p, markFont, contentW, textW, start,
-          last: isLast || forced, firstLine: first));
+      lines.add(
+        _finishLine(
+          lineItems,
+          p,
+          markFont,
+          contentW,
+          textW,
+          start,
+          last: isLast || forced,
+          firstLine: first,
+        ),
+      );
       first = false;
       if (isLast) break;
       if (lastBreakable < 0 && i < items.length && lineItems.isEmpty) {
@@ -1197,11 +1320,12 @@ class _Engine {
     RPara p,
     double textW,
   ) {
-    final stops = p.tabs
-        .map((t) => (t.pos - p.indentLeft, t))
-        .where((e) => e.$1 > x + 0.5)
-        .toList()
-      ..sort((a, b) => a.$1.compareTo(b.$1));
+    final stops =
+        p.tabs
+            .map((t) => (t.pos - p.indentLeft, t))
+            .where((e) => e.$1 > x + 0.5)
+            .toList()
+          ..sort((a, b) => a.$1.compareTo(b.$1));
     // Hanging indent acts as a stop.
     if (p.firstLine < 0 && x < 0) return (-x, 'none');
     if (stops.isEmpty) {
@@ -1221,7 +1345,8 @@ class _Engine {
       if (!seenDot && it.text.contains('.')) {
         seenDot = true;
         final d = it.text.indexOf('.');
-        if (it.f != null) beforeDot += fonts.width(it.text.substring(0, d), it.f!);
+        if (it.f != null)
+          beforeDot += fonts.width(it.text.substring(0, d), it.f!);
       } else if (!seenDot) {
         beforeDot += it.w;
       }
@@ -1329,7 +1454,8 @@ class _Engine {
     double? target;
     if (t.widthPct != null && t.widthPct! > 0) target = avail * t.widthPct!;
     if (t.width != null && t.width! > 0) target = t.width;
-    final maxW = math.max(avail - t.indent, 40.0) +
+    final maxW =
+        math.max(avail - t.indent, 40.0) +
         (sec.marginRight * 0.9); // Word lets tables run into the margin
     if (target != null && (total - target).abs() > 1) {
       cols = [for (final c in cols) c * target / total];
@@ -1365,7 +1491,14 @@ class _Engine {
         final cx = colX[col];
         final cw = colX[col + span] - cx;
         final inner = math.max(4.0, cw - c.padLeft - c.padRight);
-        final cell = _LCell(c, col, span, _layoutBlocks(c.blocks, inner), cx, cw);
+        final cell = _LCell(
+          c,
+          col,
+          span,
+          _layoutBlocks(c.blocks, inner),
+          cx,
+          cw,
+        );
         for (var k = col; k < col + span; k++) {
           byCol[k] = cell;
           open.remove(k);
@@ -1433,9 +1566,10 @@ class _Engine {
         curKey = key;
         cur.pageSettings.margins.all = 0;
         cur.pageSettings.size = Size(s.pageWidth, s.pageHeight);
-        cur.pageSettings.orientation = s.pageWidth > s.pageHeight
-            ? PdfPageOrientation.landscape
-            : PdfPageOrientation.portrait;
+        cur.pageSettings.orientation =
+            s.pageWidth > s.pageHeight
+                ? PdfPageOrientation.landscape
+                : PdfPageOrientation.portrait;
         cur.pageSettings.size = Size(s.pageWidth, s.pageHeight);
       }
       final page = cur.pages.add();
@@ -1453,21 +1587,31 @@ class _Engine {
       final cw = s.pageWidth - s.marginLeft - s.marginRight;
       final hb = _headerBlocks(s, pg.firstOfSection, pg.number);
       if (hb.isNotEmpty) {
-        _drawStack(_layoutBlocks(hb, cw), g, ctx, s.marginLeft, s.headerDistance);
+        _drawStack(
+          _layoutBlocks(hb, cw),
+          g,
+          ctx,
+          s.marginLeft,
+          s.headerDistance,
+        );
       }
       final fb = _footerBlocks(s, pg.firstOfSection, pg.number);
       if (fb.isNotEmpty) {
         final laid = _layoutBlocks(fb, cw);
         final fh = laid.fold<double>(0, (a, b) => a + b.height);
-        _drawStack(laid, g, ctx, s.marginLeft,
-            s.pageHeight - s.footerDistance - fh);
+        _drawStack(
+          laid,
+          g,
+          ctx,
+          s.marginLeft,
+          s.pageHeight - s.footerDistance - fh,
+        );
       }
       // Stable: by layer, then in the order they were added.
-      final idx = [for (var k = 0; k < pg.ops.length; k++) k]
-        ..sort((a, b) {
-          final d = pg.ops[a].$1.compareTo(pg.ops[b].$1);
-          return d != 0 ? d : a.compareTo(b);
-        });
+      final idx = [for (var k = 0; k < pg.ops.length; k++) k]..sort((a, b) {
+        final d = pg.ops[a].$1.compareTo(pg.ops[b].$1);
+        return d != 0 ? d : a.compareTo(b);
+      });
       for (final k in idx) {
         final op = pg.ops[k].$2;
         try {

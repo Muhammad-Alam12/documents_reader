@@ -122,9 +122,16 @@ class PptxReader {
     final doc = themePath == null ? null : _xml(themePath);
     final scheme =
         doc?.findAllElements('clrScheme', namespaceUri: '*').firstOrNull;
-    final fs = doc?.findAllElements('fontScheme', namespaceUri: '*').firstOrNull;
-    final mj = _child(_child(fs, 'majorFont'), 'latin')?.getAttribute('typeface');
-    final mn = _child(_child(fs, 'minorFont'), 'latin')?.getAttribute('typeface');
+    final fs =
+        doc?.findAllElements('fontScheme', namespaceUri: '*').firstOrNull;
+    final mj = _child(
+      _child(fs, 'majorFont'),
+      'latin',
+    )?.getAttribute('typeface');
+    final mn = _child(
+      _child(fs, 'minorFont'),
+      'latin',
+    )?.getAttribute('typeface');
     if (mj != null && mj.isNotEmpty) _majorFont = mj;
     if (mn != null && mn.isNotEmpty) _minorFont = mn;
     if (scheme == null) return;
@@ -189,10 +196,13 @@ class PptxReader {
     double pct(XmlElement e) =>
         (int.tryParse(e.getAttribute('val') ?? '') ?? 100000) / 100000;
     double lin(double v) =>
-        v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
-    double srgb(double v) => v <= 0.0031308
-        ? v * 12.92
-        : 1.055 * math.pow(v, 1 / 2.4).toDouble() - 0.055;
+        v <= 0.04045
+            ? v / 12.92
+            : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+    double srgb(double v) =>
+        v <= 0.0031308
+            ? v * 12.92
+            : 1.055 * math.pow(v, 1 / 2.4).toDouble() - 0.055;
     double? lumMod, lumOff;
     for (final m in c.childElements) {
       final v = pct(m);
@@ -336,7 +346,9 @@ class PptxReader {
         }
         final grad = _child(bgPr, 'gradFill');
         if (bg == null && grad != null) {
-          bg = _colorOf(grad.findAllElements('gs', namespaceUri: '*').firstOrNull);
+          bg = _colorOf(
+            grad.findAllElements('gs', namespaceUri: '*').firstOrNull,
+          );
         }
       } else {
         bg = _colorOf(_child(bgEl, 'bgRef'));
@@ -506,13 +518,17 @@ class PptxReader {
     final noFill = _child(spPr, 'noFill') != null;
     if (!noFill) {
       final grad = _child(spPr, 'gradFill');
-      final stops = grad?.findAllElements('gs', namespaceUri: '*').toList() ?? const [];
-      fill = _colorOf(_child(spPr, 'solidFill')) ??
+      final stops =
+          grad?.findAllElements('gs', namespaceUri: '*').toList() ?? const [];
+      fill =
+          _colorOf(_child(spPr, 'solidFill')) ??
           (stops.isNotEmpty ? _colorOf(stops.first) : null);
       if (stops.length >= 2) {
         fill2 = _colorOf(stops.last);
         final lin = _child(grad, 'lin');
-        gradAngle = (double.tryParse(lin?.getAttribute('ang') ?? '') ?? 5400000) / 60000;
+        gradAngle =
+            (double.tryParse(lin?.getAttribute('ang') ?? '') ?? 5400000) /
+            60000;
       }
       if (fill == null && _child(spPr, 'solidFill') == null && grad == null) {
         final ref = _path(sp, ['style', 'fillRef']);
@@ -531,12 +547,14 @@ class PptxReader {
       final w = double.tryParse(ln.getAttribute('w') ?? '');
       if (w != null) lineWidth = w / _emuPerPt;
       final pd = _child(ln, 'prstDash')?.getAttribute('val');
-      if (pd != null && pd != 'solid') dash = pd.contains('dot') && !pd.contains('ash') ? 'dot' : 'dash';
+      if (pd != null && pd != 'solid')
+        dash = pd.contains('dot') && !pd.contains('ash') ? 'dot' : 'dash';
     } else if (ln == null) {
       final ref = _path(sp, ['style', 'lnRef']);
       if (ref != null && ref.getAttribute('idx') != '0') line = _colorOf(ref);
     }
-    final geom = _child(spPr, 'prstGeom')?.getAttribute('prst') ??
+    final geom =
+        _child(spPr, 'prstGeom')?.getAttribute('prst') ??
         (_child(spPr, 'custGeom') != null ? 'rect' : null);
     final rot = (double.tryParse(xfrm?.getAttribute('rot') ?? '') ?? 0) / 60000;
 
@@ -556,20 +574,23 @@ class PptxReader {
       return v == null ? d : v / _emuPerPt;
     }
 
-    final autofit = bodies.map((b) => _child(b, 'normAutofit')).nonNulls.firstOrNull;
+    final autofit =
+        bodies.map((b) => _child(b, 'normAutofit')).nonNulls.firstOrNull;
     final reduction =
-        (int.tryParse(autofit?.getAttribute('lnSpcReduction') ?? '') ?? 0) / 100000;
-    final paragraphs = connector
-        ? const <SlideParagraph>[]
-        : _paragraphs(
-          _child(sp, 'txBody'),
-          type: type,
-          inheritedSize: inherited?.size,
-          ctx: ctx,
-          styleColor: _colorOf(_path(sp, ['style', 'fontRef'])),
-          phLists: [for (final p in phChain) p.lst],
-          autofit: autofit,
-        );
+        (int.tryParse(autofit?.getAttribute('lnSpcReduction') ?? '') ?? 0) /
+        100000;
+    final paragraphs =
+        connector
+            ? const <SlideParagraph>[]
+            : _paragraphs(
+              _child(sp, 'txBody'),
+              type: type,
+              inheritedSize: inherited?.size,
+              ctx: ctx,
+              styleColor: _colorOf(_path(sp, ['style', 'fontRef'])),
+              phLists: [for (final p in phChain) p.lst],
+              autofit: autofit,
+            );
     final anchor =
         bodyAttr('anchor') ??
         inherited?.anchor ??
@@ -596,7 +617,12 @@ class PptxReader {
       rotation: rot,
       flipH: xfrm?.getAttribute('flipH') == '1',
       flipV: xfrm?.getAttribute('flipV') == '1',
-      insets: [ins('lIns', 7.2), ins('tIns', 3.6), ins('rIns', 7.2), ins('bIns', 3.6)],
+      insets: [
+        ins('lIns', 7.2),
+        ins('tIns', 3.6),
+        ins('rIns', 7.2),
+        ins('bIns', 3.6),
+      ],
       wrap: bodyAttr('wrap') != 'none',
       fill2: fill2,
       gradAngle: gradAngle,
@@ -644,9 +670,8 @@ class PptxReader {
         100000;
     final isTitle = type == 'title' || type == 'ctrTitle';
     final isBody = type == 'body' || type == 'obj';
-    final styleName = isTitle
-        ? 'titleStyle'
-        : (type != null ? 'bodyStyle' : 'otherStyle');
+    final styleName =
+        isTitle ? 'titleStyle' : (type != null ? 'bodyStyle' : 'otherStyle');
     final placeholder = type != null;
     final out = <SlideParagraph>[];
     final autoCounters = <int, int>{};
@@ -673,7 +698,9 @@ class PptxReader {
         for (final e in props) {
           final d = _child(e, 'defRPr');
           if (d == null) continue;
-          if (child ? _child(d, attrOrChild) != null : d.getAttribute(attrOrChild) != null) {
+          if (child
+              ? _child(d, attrOrChild) != null
+              : d.getAttribute(attrOrChild) != null) {
             return d;
           }
         }
@@ -681,16 +708,29 @@ class PptxReader {
       }
 
       final styleSize = double.tryParse(defRPr('sz')?.getAttribute('sz') ?? '');
-      final defSize = inheritedSize ??
+      final defSize =
+          inheritedSize ??
           (styleSize == null ? null : styleSize / 100) ??
-          _masterSize(ctx, isTitle ? 'titleStyle' : (isBody || type == 'subTitle' ? 'bodyStyle' : 'otherStyle'), lvl) ??
+          _masterSize(
+            ctx,
+            isTitle
+                ? 'titleStyle'
+                : (isBody || type == 'subTitle' ? 'bodyStyle' : 'otherStyle'),
+            lvl,
+          ) ??
           (type == 'ctrTitle' ? 44 : (isTitle ? 32 : 18));
       final defBold = defRPr('b')?.getAttribute('b') == '1';
       final defItalic = defRPr('i')?.getAttribute('i') == '1';
-      final defFace = _child(defRPr('latin', child: true), 'latin')?.getAttribute('typeface');
-      final defColor = _colorOf(_child(defRPr('solidFill', child: true), 'solidFill'));
+      final defFace = _child(
+        defRPr('latin', child: true),
+        'latin',
+      )?.getAttribute('typeface');
+      final defColor = _colorOf(
+        _child(defRPr('solidFill', child: true), 'solidFill'),
+      );
       // Shapes that are not placeholders take the style's font colour.
-      final baseColor = placeholder ? (defColor ?? styleColor) : (styleColor ?? defColor);
+      final baseColor =
+          placeholder ? (defColor ?? styleColor) : (styleColor ?? defColor);
       final runs = <SlideRun>[];
       for (final r in p.childElements) {
         switch (r.localName) {
@@ -699,7 +739,8 @@ class PptxReader {
             final rPr = _child(r, 'rPr');
             final t = _child(r, 't')?.innerText ?? '';
             final sz = double.tryParse(rPr?.getAttribute('sz') ?? '');
-            final face = _child(rPr, 'latin')?.getAttribute('typeface') ??
+            final face =
+                _child(rPr, 'latin')?.getAttribute('typeface') ??
                 _child(rPr, 'ea')?.getAttribute('typeface');
             final hl = _colorOf(_child(rPr, 'highlight'));
             final base = int.tryParse(rPr?.getAttribute('baseline') ?? '') ?? 0;
@@ -712,7 +753,8 @@ class PptxReader {
                 bold: b == null ? defBold : b == '1',
                 italic: i == null ? defItalic : i == '1',
                 underline: (rPr?.getAttribute('u') ?? 'none') != 'none',
-                strike: (rPr?.getAttribute('strike') ?? 'noStrike') != 'noStrike',
+                strike:
+                    (rPr?.getAttribute('strike') ?? 'noStrike') != 'noStrike',
                 color: _colorOf(_child(rPr, 'solidFill')) ?? baseColor,
                 font: _themeFont(face ?? defFace, isTitle),
                 highlight: hl,
@@ -720,7 +762,13 @@ class PptxReader {
               ),
             );
           case 'br':
-            runs.add(SlideRun('\n', size: defSize * scale, font: _themeFont(defFace, isTitle)));
+            runs.add(
+              SlideRun(
+                '\n',
+                size: defSize * scale,
+                font: _themeFont(defFace, isTitle),
+              ),
+            );
         }
       }
       if (runs.isEmpty) {
@@ -731,7 +779,10 @@ class PptxReader {
       // Bullets: the nearest level that says anything about them.
       XmlElement? bu;
       for (final e in props) {
-        bu = _child(e, 'buNone') ?? _child(e, 'buChar') ?? _child(e, 'buAutoNum');
+        bu =
+            _child(e, 'buNone') ??
+            _child(e, 'buChar') ??
+            _child(e, 'buAutoNum');
         if (bu != null) break;
       }
       final hasText = runs.any((r) => r.text.trim().isNotEmpty);
@@ -772,7 +823,8 @@ class PptxReader {
       for (final e in props) {
         final c = _child(e, 'buSzPct');
         if (c != null) {
-          buSize = (int.tryParse(c.getAttribute('val') ?? '') ?? 100000) / 100000;
+          buSize =
+              (int.tryParse(c.getAttribute('val') ?? '') ?? 100000) / 100000;
           break;
         }
       }
@@ -783,7 +835,8 @@ class PptxReader {
           final pts = _child(s, 'spcPts')?.getAttribute('val');
           if (pts != null) return (int.tryParse(pts) ?? 0) / 100;
           final pct = _child(s, 'spcPct')?.getAttribute('val');
-          if (pct != null) return (int.tryParse(pct) ?? 0) / 100000 * defSize * 1.2;
+          if (pct != null)
+            return (int.tryParse(pct) ?? 0) / 100000 * defSize * 1.2;
           return 0;
         }
         return 0;
@@ -804,7 +857,8 @@ class PptxReader {
       out.add(
         SlideParagraph(
           runs,
-          align: pAttr('algn') ??
+          align:
+              pAttr('algn') ??
               (type == 'ctrTitle' || type == 'subTitle' ? 'ctr' : 'l'),
           bullet: bullet,
           level: lvl,
@@ -877,14 +931,16 @@ class PptxReader {
     final src = _path(pic, ['blipFill', 'srcRect']);
     List<double>? crop;
     if (src != null) {
-      double f(String a) => (int.tryParse(src.getAttribute(a) ?? '') ?? 0) / 100000;
+      double f(String a) =>
+          (int.tryParse(src.getAttribute(a) ?? '') ?? 0) / 100000;
       final c = [f('l'), f('t'), f('r'), f('b')];
       if (c.any((v) => v != 0)) crop = c;
     }
     final ln = _path(pic, ['spPr', 'ln']);
-    final line = ln == null || _child(ln, 'noFill') != null
-        ? null
-        : _colorOf(_child(ln, 'solidFill'));
+    final line =
+        ln == null || _child(ln, 'noFill') != null
+            ? null
+            : _colorOf(_child(ln, 'solidFill'));
     return SlideShape(
       kind: SlideShapeKind.picture,
       x: r[0],
@@ -893,7 +949,8 @@ class PptxReader {
       h: r[3],
       image: bytes,
       line: line,
-      lineWidth: (double.tryParse(ln?.getAttribute('w') ?? '') ?? 9525) / _emuPerPt,
+      lineWidth:
+          (double.tryParse(ln?.getAttribute('w') ?? '') ?? 9525) / _emuPerPt,
       rotation: (double.tryParse(xfrm?.getAttribute('rot') ?? '') ?? 0) / 60000,
       geom: _path(pic, ['spPr', 'prstGeom'])?.getAttribute('prst'),
       crop: crop,
@@ -920,7 +977,8 @@ class PptxReader {
           ch(argb & 0xFF);
     }
 
-    final styled = styleId == null ||
+    final styled =
+        styleId == null ||
         styleId.toUpperCase() == '{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}';
     final rows = <List<String>>[];
     final cells = <List<SlideCell>>[];
@@ -931,7 +989,9 @@ class PptxReader {
     ];
     var ri = 0;
     for (final tr in _children(tbl, 'tr')) {
-      heights.add((double.tryParse(tr.getAttribute('h') ?? '') ?? 0) / _emuPerPt);
+      heights.add(
+        (double.tryParse(tr.getAttribute('h') ?? '') ?? 0) / _emuPerPt,
+      );
       final texts = <String>[];
       final row = <SlideCell>[];
       final header = firstRow && ri == 0;
@@ -956,27 +1016,25 @@ class PptxReader {
           ctx: ctx,
           styleColor: header && styled ? 0xFFFFFFFF : null,
         );
-        final fixed = header && styled
-            ? [
-              for (final p in paras)
-                SlideParagraph(
-                  [
-                    for (final r in p.runs)
-                      SlideRun(
-                        r.text,
-                        size: r.size,
-                        bold: true,
-                        italic: r.italic,
-                        underline: r.underline,
-                        color: r.color,
-                        font: r.font,
-                        strike: r.strike,
-                      ),
-                  ],
-                  align: p.align,
-                ),
-            ]
-            : paras;
+        final fixed =
+            header && styled
+                ? [
+                  for (final p in paras)
+                    SlideParagraph([
+                      for (final r in p.runs)
+                        SlideRun(
+                          r.text,
+                          size: r.size,
+                          bold: true,
+                          italic: r.italic,
+                          underline: r.underline,
+                          color: r.color,
+                          font: r.font,
+                          strike: r.strike,
+                        ),
+                    ], align: p.align),
+                ]
+                : paras;
         final cellParas = fixed;
         final bc = <int?>[];
         final bw = <double>[];
@@ -988,7 +1046,9 @@ class PptxReader {
             continue;
           }
           bc.add(_colorOf(_child(l, 'solidFill')) ?? 0xFF000000);
-          bw.add((double.tryParse(l.getAttribute('w') ?? '') ?? 12700) / _emuPerPt);
+          bw.add(
+            (double.tryParse(l.getAttribute('w') ?? '') ?? 12700) / _emuPerPt,
+          );
         }
         double m(String a, double d) {
           final v = double.tryParse(tcPr?.getAttribute(a) ?? '');
@@ -1006,17 +1066,23 @@ class PptxReader {
             borderColors: bc,
             borderWidths: bw,
             anchor: tcPr?.getAttribute('anchor') ?? 't',
-            margins: [m('marL', 7.2), m('marT', 3.6), m('marR', 7.2), m('marB', 3.6)],
+            margins: [
+              m('marL', 7.2),
+              m('marT', 3.6),
+              m('marR', 7.2),
+              m('marB', 3.6),
+            ],
           ),
         );
         texts.add(
           tc
               .findAllElements('p', namespaceUri: '*')
               .map(
-                (p) => p
-                    .findAllElements('t', namespaceUri: '*')
-                    .map((t) => t.innerText)
-                    .join(),
+                (p) =>
+                    p
+                        .findAllElements('t', namespaceUri: '*')
+                        .map((t) => t.innerText)
+                        .join(),
               )
               .join('\n'),
         );
@@ -1055,7 +1121,14 @@ class _Ph {
   /// The placeholder's list style (per-level text formatting).
   final XmlElement? lst;
   final XmlElement? bodyPr;
-  const _Ph(this.box, this.size, this.anchor, this.type, [this.lst, this.bodyPr]);
+  const _Ph(
+    this.box,
+    this.size,
+    this.anchor,
+    this.type, [
+    this.lst,
+    this.bodyPr,
+  ]);
 }
 
 class _Ctx {

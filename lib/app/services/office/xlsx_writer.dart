@@ -358,18 +358,21 @@ class XlsxWriter {
       final row = s.rows[r];
       if (row.every((c) => c == null) && !s.rowHeights.containsKey(r)) continue;
       final ht = s.rowHeights[r];
-      b.write(ht == null
-          ? '<row r="${r + 1}">'
-          : '<row r="${r + 1}" ht="${ht.toStringAsFixed(1)}" customHeight="1">');
+      b.write(
+        ht == null
+            ? '<row r="${r + 1}">'
+            : '<row r="${r + 1}" ht="${ht.toStringAsFixed(1)}" customHeight="1">',
+      );
       for (var c = 0; c < row.length; c++) {
         final cell = row[c];
         if (cell == null) continue;
         final ref = '${columnLetters(c)}${r + 1}';
-        final style = cell.fmt != null && _book != null
-            ? _book!.index(cell.fmt!)
-            : cell.bold
-            ? (cell.money ? _sBoldMoney : _sBold)
-            : (cell.money ? _sMoney : 0);
+        final style =
+            cell.fmt != null && _book != null
+                ? _book!.index(cell.fmt!)
+                : cell.bold
+                ? (cell.money ? _sBoldMoney : _sBold)
+                : (cell.money ? _sMoney : 0);
         final sAttr = style == 0 ? '' : ' s="$style"';
         if (cell.formula != null) {
           final v = cell.number == null ? '' : '<v>${_num(cell.number!)}</v>';
@@ -390,8 +393,10 @@ class XlsxWriter {
     if (s.merges.isNotEmpty) {
       b.write('<mergeCells count="${s.merges.length}">');
       for (final m in s.merges) {
-        b.write('<mergeCell ref="${columnLetters(m.firstCol)}${m.firstRow + 1}:'
-            '${columnLetters(m.lastCol)}${m.lastRow + 1}"/>');
+        b.write(
+          '<mergeCell ref="${columnLetters(m.firstCol)}${m.firstRow + 1}:'
+          '${columnLetters(m.lastCol)}${m.lastRow + 1}"/>',
+        );
       }
       b.write('</mergeCells>');
     }
@@ -537,7 +542,9 @@ class _StyleBook {
       '<fill><patternFill patternType="gray125"/></fill>',
     ];
     final fillIdx = <int, int>{};
-    final borders = <String>['<border><left/><right/><top/><bottom/><diagonal/></border>'];
+    final borders = <String>[
+      '<border><left/><right/><top/><bottom/><diagonal/></border>',
+    ];
     final xfs = <String>[
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
       '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
@@ -545,7 +552,8 @@ class _StyleBook {
       '<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>',
     ];
     for (final f in _fmts) {
-      final font = '<font>${f.bold ? '<b/>' : ''}${f.italic ? '<i/>' : ''}${f.strike ? '<strike/>' : ''}'
+      final font =
+          '<font>${f.bold ? '<b/>' : ''}${f.italic ? '<i/>' : ''}${f.strike ? '<strike/>' : ''}'
           '${f.underline ? '<u/>' : ''}<sz val="${(f.size ?? 11).toStringAsFixed(1)}"/>'
           '${f.color != null ? '<color rgb="${_hex(f.color!)}"/>' : ''}'
           '<name val="${XlsxWriter.esc(f.font ?? 'Calibri')}"/></font>';
@@ -556,15 +564,19 @@ class _StyleBook {
       var fill = 0;
       if (f.fill != null) {
         fill = fillIdx.putIfAbsent(f.fill!, () {
-          fills.add('<fill><patternFill patternType="solid"><fgColor rgb="${_hex(f.fill!)}"/><bgColor indexed="64"/></patternFill></fill>');
+          fills.add(
+            '<fill><patternFill patternType="solid"><fgColor rgb="${_hex(f.fill!)}"/><bgColor indexed="64"/></patternFill></fill>',
+          );
           return fills.length - 1;
         });
       }
       var border = 0;
       if (f.border) {
         if (borders.length == 1) {
-          borders.add('<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right>'
-              '<top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>');
+          borders.add(
+            '<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right>'
+            '<top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>',
+          );
         }
         border = 1;
       }
@@ -580,25 +592,36 @@ class _StyleBook {
           _ => numFmts.putIfAbsent(f.numFmt!, () => 164 + numFmts.length),
         };
       }
-      final align = f.align != null || f.wrap
-          ? '<alignment${f.align != null ? ' horizontal="${f.align}"' : ''}${f.wrap ? ' wrapText="1"' : ''} vertical="top"/>'
-          : '';
-      xfs.add('<xf numFmtId="$nf" fontId="$fi" fillId="$fill" borderId="$border" xfId="0"'
-          ' applyFont="1"${fill > 0 ? ' applyFill="1"' : ''}${border > 0 ? ' applyBorder="1"' : ''}'
-          '${nf > 0 ? ' applyNumberFormat="1"' : ''}${align.isEmpty ? '/>' : ' applyAlignment="1">$align</xf>'}');
+      final align =
+          f.align != null || f.wrap
+              ? '<alignment${f.align != null ? ' horizontal="${f.align}"' : ''}${f.wrap ? ' wrapText="1"' : ''} vertical="top"/>'
+              : '';
+      xfs.add(
+        '<xf numFmtId="$nf" fontId="$fi" fillId="$fill" borderId="$border" xfId="0"'
+        ' applyFont="1"${fill > 0 ? ' applyFill="1"' : ''}${border > 0 ? ' applyBorder="1"' : ''}'
+        '${nf > 0 ? ' applyNumberFormat="1"' : ''}${align.isEmpty ? '/>' : ' applyAlignment="1">$align</xf>'}',
+      );
     }
     final b = StringBuffer(
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
     );
     b.write('<numFmts count="${numFmts.length}">');
-    numFmts.forEach((code, id) => b.write('<numFmt numFmtId="$id" formatCode="${XlsxWriter.esc(code)}"/>'));
+    numFmts.forEach(
+      (code, id) => b.write(
+        '<numFmt numFmtId="$id" formatCode="${XlsxWriter.esc(code)}"/>',
+      ),
+    );
     b.write('</numFmts><fonts count="${fonts.length}">${fonts.join()}</fonts>');
     b.write('<fills count="${fills.length}">${fills.join()}</fills>');
     b.write('<borders count="${borders.length}">${borders.join()}</borders>');
-    b.write('<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>');
+    b.write(
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
+    );
     b.write('<cellXfs count="${xfs.length}">${xfs.join()}</cellXfs>');
-    b.write('<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+    b.write(
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+    );
     return b.toString();
   }
 }

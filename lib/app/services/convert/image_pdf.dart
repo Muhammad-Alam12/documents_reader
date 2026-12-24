@@ -48,9 +48,8 @@ class ImagePdf {
       final sec = doc.sections!.add();
       sec.pageSettings.margins.all = 0;
       sec.pageSettings.size = Size(pw, ph);
-      sec.pageSettings.orientation = pw > ph
-          ? PdfPageOrientation.landscape
-          : PdfPageOrientation.portrait;
+      sec.pageSettings.orientation =
+          pw > ph ? PdfPageOrientation.landscape : PdfPageOrientation.portrait;
       sec.pageSettings.size = Size(pw, ph);
       final page = sec.pages.add();
       final scale = [pw / w, ph / h].reduce((a, b) => a < b ? a : b);
@@ -80,17 +79,19 @@ class ImagePdf {
       im = null;
     }
     if (im == null) return null;
-    final orientation = im.exif.imageIfd.hasOrientation
-        ? (im.exif.imageIfd.orientation ?? 1)
-        : 1;
+    final orientation =
+        im.exif.imageIfd.hasOrientation
+            ? (im.exif.imageIfd.orientation ?? 1)
+            : 1;
     final dpi = _dpi(raw, isJpeg, isPng);
     if ((isJpeg || isPng) && orientation == 1) {
       return (raw, im.width, im.height, dpi);
     }
     final upright = img.bakeOrientation(im);
-    final bytes = isPng || upright.hasAlpha
-        ? img.encodePng(upright)
-        : img.encodeJpg(upright, quality: 92);
+    final bytes =
+        isPng || upright.hasAlpha
+            ? img.encodePng(upright)
+            : img.encodeJpg(upright, quality: 92);
     return (Uint8List.fromList(bytes), upright.width, upright.height, dpi);
   }
 
@@ -106,10 +107,15 @@ class ImagePdf {
       if (png) {
         var i = 8;
         while (i + 12 < b.length) {
-          final len = (b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3];
+          final len =
+              (b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3];
           final type = String.fromCharCodes(b.sublist(i + 4, i + 8));
           if (type == 'pHYs' && len >= 9) {
-            final ppu = (b[i + 8] << 24) | (b[i + 9] << 16) | (b[i + 10] << 8) | b[i + 11];
+            final ppu =
+                (b[i + 8] << 24) |
+                (b[i + 9] << 16) |
+                (b[i + 10] << 8) |
+                b[i + 11];
             if (b[i + 16] == 1 && ppu > 100) return ppu * 0.0254;
           }
           if (type == 'IDAT') break;

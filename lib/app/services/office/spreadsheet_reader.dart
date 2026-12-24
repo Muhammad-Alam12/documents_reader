@@ -265,7 +265,8 @@ class SpreadsheetReader {
               f.getAttribute('formatCode') ?? '',
       };
       final boldFonts = <int>{};
-      final fonts = styles.findAllElements('fonts', namespaceUri: '*').firstOrNull;
+      final fonts =
+          styles.findAllElements('fonts', namespaceUri: '*').firstOrNull;
       if (fonts != null) {
         var i = 0;
         for (final f in fonts.childElements) {
@@ -281,7 +282,8 @@ class SpreadsheetReader {
           i++;
         }
       }
-      final xfs = styles.findAllElements('cellXfs', namespaceUri: '*').firstOrNull;
+      final xfs =
+          styles.findAllElements('cellXfs', namespaceUri: '*').firstOrNull;
       if (xfs != null) {
         var i = 0;
         for (final xf in xfs.childElements) {
@@ -298,14 +300,18 @@ class SpreadsheetReader {
     // Sheet names and files in workbook order, via the relationships.
     final wb = xml('xl/workbook.xml');
     if (wb != null) {
-      final pr = wb.findAllElements('workbookPr', namespaceUri: '*').firstOrNull;
+      final pr =
+          wb.findAllElements('workbookPr', namespaceUri: '*').firstOrNull;
       final d = pr?.getAttribute('date1904');
       date1904 = d == '1' || d == 'true';
     }
     final rels = <String, String>{};
     final relDoc = xml('xl/_rels/workbook.xml.rels');
     if (relDoc != null) {
-      for (final r in relDoc.findAllElements('Relationship', namespaceUri: '*')) {
+      for (final r in relDoc.findAllElements(
+        'Relationship',
+        namespaceUri: '*',
+      )) {
         var target = r.getAttribute('Target') ?? '';
         if (target.startsWith('/')) {
           target = target.substring(1);

@@ -61,9 +61,10 @@ class SheetPdf {
         key = k;
         sec.pageSettings.margins.all = 0;
         sec.pageSettings.size = Size(j.pw, j.ph);
-        sec.pageSettings.orientation = j.pw > j.ph
-            ? PdfPageOrientation.landscape
-            : PdfPageOrientation.portrait;
+        sec.pageSettings.orientation =
+            j.pw > j.ph
+                ? PdfPageOrientation.landscape
+                : PdfPageOrientation.portrait;
         sec.pageSettings.size = Size(j.pw, j.ph);
       }
       final page = sec.pages.add();
@@ -104,7 +105,12 @@ class SheetPdf {
       final r = k ~/ 100000, c = k % 100000;
       if (s.rowHeights.containsKey(r) || v.text.isEmpty) return;
       final st = v.style < styles.length ? styles[v.style] : const XStyle();
-      final f = fonts.primary(st.font, st.size, bold: st.bold, italic: st.italic);
+      final f = fonts.primary(
+        st.font,
+        st.size,
+        bold: st.bold,
+        italic: st.italic,
+      );
       var lines = 1;
       if (st.wrap) {
         final merged = s.merges.any((m) => m.contains(r, c));
@@ -179,7 +185,8 @@ class SheetPdf {
       ph = t;
     }
     final portraitW = pw - pr.left - pr.right;
-    var landscape = pr.landscape ??
+    var landscape =
+        pr.landscape ??
         (totalW * (pr.scale / 100) > portraitW * 1.02 && !pr.fitToPage);
     if (pr.landscape == null && pr.fitToPage) {
       landscape = totalW > portraitW * 1.3;
@@ -263,13 +270,15 @@ class SheetPdf {
     // Sheet points -> page: translate here, scale every coordinate (the
     // PDF library has no scale transform).
     final k = j.scale;
-    Rect sr(Rect r) => Rect.fromLTRB(r.left * k, r.top * k, r.right * k, r.bottom * k);
+    Rect sr(Rect r) =>
+        Rect.fromLTRB(r.left * k, r.top * k, r.right * k, r.bottom * k);
     Offset so(Offset o) => Offset(o.dx * k, o.dy * k);
     g.save();
     g.translateTransform(left - x0 * k, top - y0 * k);
     g.setClip(bounds: sr(Rect.fromLTWH(x0 - 1, y0 - 1, w + 2, h + 2)));
 
-    XStyle st(int i) => i >= 0 && i < styles.length ? styles[i] : const XStyle();
+    XStyle st(int i) =>
+        i >= 0 && i < styles.length ? styles[i] : const XStyle();
     Rect cellRect(int r, int c) {
       final m = _mergeAt(s, r, c);
       if (m != null) {
@@ -281,7 +290,12 @@ class SheetPdf {
         );
       }
       final ci = c - j.c0, ri = r - j.r0;
-      return Rect.fromLTRB(j.colX[ci], j.rowY[ri], j.colX[ci + 1], j.rowY[ri + 1]);
+      return Rect.fromLTRB(
+        j.colX[ci],
+        j.rowY[ri],
+        j.colX[ci + 1],
+        j.rowY[ri + 1],
+      );
     }
 
     // Cells on this page (merged cells starting before it included).
@@ -291,10 +305,15 @@ class SheetPdf {
     s.cells.forEach((k, v) {
       final r = k ~/ 100000, c = k % 100000;
       if (r < j.r0 || c < j.c0) return;
-      if (r - j.r0 >= j.rowY.length - 1 || c - j.c0 >= j.colX.length - 1) return;
+      if (r - j.r0 >= j.rowY.length - 1 || c - j.c0 >= j.colX.length - 1)
+        return;
       final m = _mergeAt(s, r, c);
       if (m != null) {
-        if (m.lastRow < ra || m.firstRow > rb || m.lastCol < ca || m.firstCol > cb) return;
+        if (m.lastRow < ra ||
+            m.firstRow > rb ||
+            m.lastCol < ca ||
+            m.firstCol > cb)
+          return;
       } else if (r < ra || r > rb || c < ca || c > cb) {
         // Text overflowing in from a cell to the left / right still shows.
         if (r < ra || r > rb || v.text.isEmpty) return;
@@ -305,12 +324,23 @@ class SheetPdf {
     // Gridlines: printed when asked, or when the sheet has no borders.
     final anyBorder = s.cells.values.any((v) => st(v.style).hasBorder);
     if (pr.gridLines || !anyBorder) {
-      final pen = PdfPen(PdfColor(200, 200, 200), width: pr.gridLines ? 0.5 : 0.35);
+      final pen = PdfPen(
+        PdfColor(200, 200, 200),
+        width: pr.gridLines ? 0.5 : 0.35,
+      );
       for (var c = j.ca; c <= j.cb; c++) {
-        g.drawLine(pen, so(Offset(j.colX[c], y0)), so(Offset(j.colX[c], y0 + h)));
+        g.drawLine(
+          pen,
+          so(Offset(j.colX[c], y0)),
+          so(Offset(j.colX[c], y0 + h)),
+        );
       }
       for (var r = j.ra; r <= j.rb; r++) {
-        g.drawLine(pen, so(Offset(x0, j.rowY[r])), so(Offset(x0 + w, j.rowY[r])));
+        g.drawLine(
+          pen,
+          so(Offset(x0, j.rowY[r])),
+          so(Offset(x0 + w, j.rowY[r])),
+        );
       }
     }
     // Fills (they cover the gridlines, as in Excel).
@@ -319,7 +349,10 @@ class SheetPdf {
       if (fill == null) continue;
       final m = _mergeAt(s, r, c);
       if (m != null && (m.firstRow != r || m.firstCol != c)) continue;
-      g.drawRectangle(brush: PdfSolidBrush(_pc(fill)), bounds: sr(cellRect(r, c)));
+      g.drawRectangle(
+        brush: PdfSolidBrush(_pc(fill)),
+        bounds: sr(cellRect(r, c)),
+      );
     }
     // Text.
     bool emptyAt(int r, int c) {
@@ -340,7 +373,12 @@ class SheetPdf {
       final style = st(v.style);
       if (!style.hasBorder) continue;
       final ci = c - j.c0, ri = r - j.r0;
-      final rect = Rect.fromLTRB(j.colX[ci], j.rowY[ri], j.colX[ci + 1], j.rowY[ri + 1]);
+      final rect = Rect.fromLTRB(
+        j.colX[ci],
+        j.rowY[ri],
+        j.colX[ci + 1],
+        j.rowY[ri + 1],
+      );
       void line(RBorder? b, Offset a, Offset z) {
         if (b == null || b.width <= 0) return;
         final pen = PdfPen(_pc(b.color), width: math.max(0.25, b.width * k));
@@ -410,7 +448,13 @@ class SheetPdf {
 
   static double _width(PdfFontBook fonts, String t, XStyle st, double size) {
     var w = 0.0;
-    for (final (piece, f) in fonts.split(t, st.font, size, bold: st.bold, italic: st.italic)) {
+    for (final (piece, f) in fonts.split(
+      t,
+      st.font,
+      size,
+      bold: st.bold,
+      italic: st.italic,
+    )) {
       w += fonts.width(piece, f);
     }
     return w;
@@ -473,7 +517,12 @@ class SheetPdf {
       }
       lines.add(text);
     }
-    final f0 = fonts.primary(style.font, size, bold: style.bold, italic: style.italic);
+    final f0 = fonts.primary(
+      style.font,
+      size,
+      bold: style.bold,
+      italic: style.italic,
+    );
     final lh = f0.lineHeight;
     final blockH = lh * lines.length;
     var y = switch (style.vAlign) {
@@ -490,14 +539,18 @@ class SheetPdf {
         final lastCol = j.c0 + j.colX.length - 2;
         if (align == 'left' || align == 'center') {
           var cc = c + 1;
-          while (cc <= lastCol && emptyAt(r, cc) && clipR - rect.left < tw + pad * 2 + indent) {
+          while (cc <= lastCol &&
+              emptyAt(r, cc) &&
+              clipR - rect.left < tw + pad * 2 + indent) {
             clipR = j.colX[cc - j.c0 + 1];
             cc++;
           }
         }
         if (align == 'right' || align == 'center') {
           var cc = c - 1;
-          while (cc >= j.c0 && emptyAt(r, cc) && rect.right - clipL < tw + pad * 2) {
+          while (cc >= j.c0 &&
+              emptyAt(r, cc) &&
+              rect.right - clipL < tw + pad * 2) {
             clipL = j.colX[cc - j.c0];
             cc--;
           }
@@ -505,7 +558,14 @@ class SheetPdf {
       }
     }
     g.save();
-    g.setClip(bounds: Rect.fromLTRB(clipL * k, rect.top * k, clipR * k, rect.bottom * k));
+    g.setClip(
+      bounds: Rect.fromLTRB(
+        clipL * k,
+        rect.top * k,
+        clipR * k,
+        rect.bottom * k,
+      ),
+    );
     for (final line in lines) {
       final tw = _width(fonts, line, style, size);
       var x = switch (align) {
@@ -515,9 +575,27 @@ class SheetPdf {
       };
       final x0 = x;
       final base = y + lh - f0.descent;
-      for (final (piece, f) in fonts.split(line, style.font, size, bold: style.bold, italic: style.italic)) {
+      for (final (piece, f) in fonts.split(
+        line,
+        style.font,
+        size,
+        bold: style.bold,
+        italic: style.italic,
+      )) {
         // Drawn at the page scale.
-        final fs = k == 1 ? f : fonts.split(piece, style.font, size * k, bold: style.bold, italic: style.italic).first.$2;
+        final fs =
+            k == 1
+                ? f
+                : fonts
+                    .split(
+                      piece,
+                      style.font,
+                      size * k,
+                      bold: style.bold,
+                      italic: style.italic,
+                    )
+                    .first
+                    .$2;
         try {
           g.drawString(
             piece,
@@ -530,10 +608,18 @@ class SheetPdf {
       }
       final pen = PdfPen(_pc(color), width: math.max(0.4, size * 0.055 * k));
       if (style.underline) {
-        g.drawLine(pen, Offset(x0 * k, (base + size * 0.12) * k), Offset(x * k, (base + size * 0.12) * k));
+        g.drawLine(
+          pen,
+          Offset(x0 * k, (base + size * 0.12) * k),
+          Offset(x * k, (base + size * 0.12) * k),
+        );
       }
       if (style.strike) {
-        g.drawLine(pen, Offset(x0 * k, (base - size * 0.27) * k), Offset(x * k, (base - size * 0.27) * k));
+        g.drawLine(
+          pen,
+          Offset(x0 * k, (base - size * 0.27) * k),
+          Offset(x * k, (base - size * 0.27) * k),
+        );
       }
       y += lh;
     }

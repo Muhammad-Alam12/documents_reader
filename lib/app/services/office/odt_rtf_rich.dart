@@ -44,7 +44,9 @@ class OdtRich {
 
   static double? len(String? v) {
     if (v == null) return null;
-    final m = RegExp(r'^(-?[\d.]+)\s*(cm|mm|in|pt|pc|px)?').firstMatch(v.trim());
+    final m = RegExp(
+      r'^(-?[\d.]+)\s*(cm|mm|in|pt|pc|px)?',
+    ).firstMatch(v.trim());
     if (m == null) return null;
     final n = double.tryParse(m[1]!) ?? 0;
     return switch (m[2]) {
@@ -120,18 +122,23 @@ class OdtRich {
       final pos = _a(tp, 'text-position') ?? '';
       st = st.copyWith(
         font: font?.replaceAll("'", ''),
-        size: pct != null && pct.endsWith('%')
-            ? st.size * (double.tryParse(pct.replaceAll('%', '')) ?? 100) / 100
-            : size,
-        bold: w == null ? null : (w == 'bold' || (int.tryParse(w) ?? 400) >= 600),
+        size:
+            pct != null && pct.endsWith('%')
+                ? st.size *
+                    (double.tryParse(pct.replaceAll('%', '')) ?? 100) /
+                    100
+                : size,
+        bold:
+            w == null ? null : (w == 'bold' || (int.tryParse(w) ?? 400) >= 600),
         italic: i == null ? null : i != 'normal',
         underline: u == null ? null : u != 'none',
         strike: lt == null ? null : lt != 'none',
         color: color,
         highlight: bg,
-        vertAlign: pos.startsWith('super') || pos.startsWith('33%')
-            ? 1
-            : (pos.startsWith('sub') || pos.startsWith('-') ? -1 : null),
+        vertAlign:
+            pos.startsWith('super') || pos.startsWith('33%')
+                ? 1
+                : (pos.startsWith('sub') || pos.startsWith('-') ? -1 : null),
         caps: _a(tp, 'text-transform') == 'uppercase' ? true : null,
         smallCaps: _a(tp, 'font-variant') == 'small-caps' ? true : null,
       );
@@ -142,12 +149,16 @@ class OdtRich {
   RDoc _read(String title) {
     final styles = _xml('styles.xml');
     final content = _xml('content.xml');
-    if (content == null) throw const FormatException('This is not an OpenDocument file');
+    if (content == null)
+      throw const FormatException('This is not an OpenDocument file');
     _collect(styles);
     _collect(content);
     // Page layout of the default master page.
     var sec = const RSection();
-    final layout = styles?.findAllElements('page-layout-properties', namespaceUri: '*').firstOrNull;
+    final layout =
+        styles
+            ?.findAllElements('page-layout-properties', namespaceUri: '*')
+            .firstOrNull;
     if (layout != null) {
       sec = RSection(
         pageWidth: len(_a(layout, 'page-width')) ?? 595.3,
@@ -158,13 +169,22 @@ class OdtRich {
         marginRight: len(_a(layout, 'margin-right')) ?? 56.7,
       );
     }
-    final body = content.findAllElements('text', namespaceUri: '*').where((e) => e.parentElement?.localName == 'body').firstOrNull;
+    final body =
+        content
+            .findAllElements('text', namespaceUri: '*')
+            .where((e) => e.parentElement?.localName == 'body')
+            .firstOrNull;
     final blocks = <RBlock>[];
     if (body != null) _blocks(body, blocks, 0, null);
     return RDoc([sec.withBlocks(blocks)], title: title);
   }
 
-  void _blocks(XmlElement parent, List<RBlock> out, int listLevel, String? listStyle) {
+  void _blocks(
+    XmlElement parent,
+    List<RBlock> out,
+    int listLevel,
+    String? listStyle,
+  ) {
     final counters = <int, int>{};
     for (final e in parent.childElements) {
       switch (e.localName) {
@@ -174,7 +194,9 @@ class OdtRich {
         case 'list':
           final ls = _a(e, 'style-name') ?? listStyle;
           var n = 0;
-          for (final item in e.childElements.where((c) => c.localName == 'list-item' || c.localName == 'list-header')) {
+          for (final item in e.childElements.where(
+            (c) => c.localName == 'list-item' || c.localName == 'list-header',
+          )) {
             n++;
             for (final c in item.childElements) {
               if (c.localName == 'p' || c.localName == 'h') {
@@ -182,7 +204,12 @@ class OdtRich {
                 out.add(_para(c, label, listLevel + 1));
                 // Only the first paragraph of an item gets the label.
               } else if (c.localName == 'list') {
-                _blocks(XmlElement(const XmlName.parts('wrap'), [], [c.copy()]), out, listLevel + 1, ls);
+                _blocks(
+                  XmlElement(const XmlName.parts('wrap'), [], [c.copy()]),
+                  out,
+                  listLevel + 1,
+                  ls,
+                );
               }
             }
           }
@@ -231,7 +258,21 @@ class OdtRich {
 
   static String _roman(int n) {
     const v = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
-    const s = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'];
+    const s = [
+      'M',
+      'CM',
+      'D',
+      'CD',
+      'C',
+      'XC',
+      'L',
+      'XL',
+      'X',
+      'IX',
+      'V',
+      'IV',
+      'I',
+    ];
     final b = StringBuffer();
     var x = n;
     for (var i = 0; i < v.length; i++) {
@@ -249,7 +290,15 @@ class OdtRich {
     final outline = int.tryParse(_a(p, 'outline-level') ?? '');
     final isH = p.localName == 'h';
     if (isH && chain.every((s) => _c(s, 'text-properties') == null)) {
-      base = base.copyWith(bold: true, size: switch (outline ?? 1) { 1 => 18.0, 2 => 16.0, 3 => 14.0, _ => 12.0 });
+      base = base.copyWith(
+        bold: true,
+        size: switch (outline ?? 1) {
+          1 => 18.0,
+          2 => 16.0,
+          3 => 14.0,
+          _ => 12.0,
+        },
+      );
     }
     String align = 'left';
     double left = 0, right = 0, first = 0, before = 0, after = 0;
@@ -298,7 +347,16 @@ class OdtRich {
               walk(n, _text(_chain(_a(n, 'style-name'), 'text'), st));
             case 'a':
               final href = _a(n, 'href');
-              walk(n, href == null ? st : st.copyWith(link: href, underline: true, color: st.color ?? 0x0563C1));
+              walk(
+                n,
+                href == null
+                    ? st
+                    : st.copyWith(
+                      link: href,
+                      underline: true,
+                      color: st.color ?? 0x0563C1,
+                    ),
+              );
             case 's':
               runs.add(RRun(' ' * (int.tryParse(_a(n, 'c') ?? '') ?? 1), st));
             case 'tab':
@@ -320,7 +378,9 @@ class OdtRich {
               } else {
                 final tb = _c(n, 'text-box');
                 if (tb != null) {
-                  for (final c in tb.childElements.where((c) => c.localName == 'p')) {
+                  for (final c in tb.childElements.where(
+                    (c) => c.localName == 'p',
+                  )) {
                     walk(c, st);
                   }
                 }
@@ -362,7 +422,9 @@ class OdtRich {
 
   RTable? _table(XmlElement t) {
     final cols = <double>[];
-    for (final c in t.descendants.whereType<XmlElement>().where((e) => e.localName == 'table-column')) {
+    for (final c in t.descendants.whereType<XmlElement>().where(
+      (e) => e.localName == 'table-column',
+    )) {
       final s = _styles[_a(c, 'style-name')];
       final w = len(_a(_c(s, 'table-column-properties'), 'column-width')) ?? 0;
       final rep = int.tryParse(_a(c, 'number-columns-repeated') ?? '') ?? 1;
@@ -371,7 +433,9 @@ class OdtRich {
       }
     }
     final rows = <RRow>[];
-    for (final r in t.descendants.whereType<XmlElement>().where((e) => e.localName == 'table-row')) {
+    for (final r in t.descendants.whereType<XmlElement>().where(
+      (e) => e.localName == 'table-row',
+    )) {
       final cells = <RCell>[];
       for (final c in r.childElements) {
         if (c.localName == 'covered-table-cell') {
@@ -384,26 +448,39 @@ class OdtRich {
         RBorder? b(String side) {
           final v = _a(cp, 'border-$side') ?? _a(cp, 'border');
           if (v == null || v == 'none') return null;
-          final m = RegExp(r'([\d.]+\w+)\s+(\w+)\s+(#[0-9a-fA-F]{6})').firstMatch(v);
+          final m = RegExp(
+            r'([\d.]+\w+)\s+(\w+)\s+(#[0-9a-fA-F]{6})',
+          ).firstMatch(v);
           if (m == null) return const RBorder();
-          return RBorder(width: (len(m[1]) ?? 0.5).clamp(0.25, 4.0), color: _hex(m[3]) ?? 0, style: m[2] == 'double' ? 'double' : 'single');
+          return RBorder(
+            width: (len(m[1]) ?? 0.5).clamp(0.25, 4.0),
+            color: _hex(m[3]) ?? 0,
+            style: m[2] == 'double' ? 'double' : 'single',
+          );
         }
 
         final blocks = <RBlock>[];
         _blocks(c, blocks, 0, null);
         final span = int.tryParse(_a(c, 'number-columns-spanned') ?? '') ?? 1;
         final rspan = int.tryParse(_a(c, 'number-rows-spanned') ?? '') ?? 1;
-        cells.add(RCell(
-          blocks,
-          span: span,
-          vMerge: rspan > 1 ? 'restart' : null,
-          fill: _hex(_a(cp, 'background-color')),
-          borders: RBorders(top: b('top'), left: b('left'), bottom: b('bottom'), right: b('right')),
-          padLeft: len(_a(cp, 'padding')) ?? 4,
-          padRight: len(_a(cp, 'padding')) ?? 4,
-          padTop: len(_a(cp, 'padding')) ?? 2,
-          padBottom: len(_a(cp, 'padding')) ?? 2,
-        ));
+        cells.add(
+          RCell(
+            blocks,
+            span: span,
+            vMerge: rspan > 1 ? 'restart' : null,
+            fill: _hex(_a(cp, 'background-color')),
+            borders: RBorders(
+              top: b('top'),
+              left: b('left'),
+              bottom: b('bottom'),
+              right: b('right'),
+            ),
+            padLeft: len(_a(cp, 'padding')) ?? 4,
+            padRight: len(_a(cp, 'padding')) ?? 4,
+            padTop: len(_a(cp, 'padding')) ?? 2,
+            padBottom: len(_a(cp, 'padding')) ?? 2,
+          ),
+        );
         // Columns covered by the span come as covered cells; skip them.
       }
       // Drop covered cells that only stand for horizontal spans.
@@ -432,8 +509,19 @@ class RtfRich {
   RtfRich._();
 
   static const _skip = {
-    'stylesheet', 'info', 'header', 'footer', 'headerl', 'headerr', 'headerf', //
-    'footerl', 'footerr', 'footerf', 'listtable', 'listoverridetable', 'rsidtbl',
+    'stylesheet',
+    'info',
+    'header',
+    'footer',
+    'headerl',
+    'headerr',
+    'headerf', //
+    'footerl',
+    'footerr',
+    'footerf',
+    'listtable',
+    'listoverridetable',
+    'rsidtbl',
     'generator', 'xmlnstbl', 'themedata', 'colorschememapping', 'datastore',
     'latentstyles', 'mmathPr', 'fldinst', 'filetbl', 'revtbl', 'pgdsctbl',
     'bkmkstart', 'bkmkend', 'nonshppict', 'object', 'footnote', 'annotation',
@@ -450,30 +538,59 @@ class RtfRich {
     final fonts = <int, String>{};
     final colors = <int?>[];
     // Font and colour tables first.
-    final ft = RegExp(r'\{\\fonttbl(.*?)\}\s*(?=\{\\colortbl|\{\\stylesheet|\{\\\*|\\)', dotAll: true).firstMatch(rtf);
+    final ft = RegExp(
+      r'\{\\fonttbl(.*?)\}\s*(?=\{\\colortbl|\{\\stylesheet|\{\\\*|\\)',
+      dotAll: true,
+    ).firstMatch(rtf);
     if (ft != null) {
-      for (final m in RegExp(r'\\f(\d+)[^ ;{}]*(?:\s|\\[a-z]+\d*\s?)*([^;{}\\]+);').allMatches(ft[1]!)) {
+      for (final m in RegExp(
+        r'\\f(\d+)[^ ;{}]*(?:\s|\\[a-z]+\d*\s?)*([^;{}\\]+);',
+      ).allMatches(ft[1]!)) {
         fonts[int.parse(m[1]!)] = m[2]!.trim();
       }
     }
-    final ct = RegExp(r'\{\\colortbl\s*;?(.*?)\}', dotAll: true).firstMatch(rtf);
+    final ct = RegExp(
+      r'\{\\colortbl\s*;?(.*?)\}',
+      dotAll: true,
+    ).firstMatch(rtf);
     if (ct != null) {
       colors.add(null);
       for (final c in ct[1]!.split(';')) {
-        final r = RegExp(r'\\red(\d+)').firstMatch(c), g = RegExp(r'\\green(\d+)').firstMatch(c), b = RegExp(r'\\blue(\d+)').firstMatch(c);
+        final r = RegExp(r'\\red(\d+)').firstMatch(c),
+            g = RegExp(r'\\green(\d+)').firstMatch(c),
+            b = RegExp(r'\\blue(\d+)').firstMatch(c);
         if (r == null && g == null && b == null) continue;
-        colors.add((int.parse(r?[1] ?? '0') << 16) | (int.parse(g?[1] ?? '0') << 8) | int.parse(b?[1] ?? '0'));
+        colors.add(
+          (int.parse(r?[1] ?? '0') << 16) |
+              (int.parse(g?[1] ?? '0') << 8) |
+              int.parse(b?[1] ?? '0'),
+        );
       }
     }
-    final w = (int.tryParse(RegExp(r'\\paperw(\d+)').firstMatch(rtf)?[1] ?? '') ?? 11906) / 20;
-    final h = (int.tryParse(RegExp(r'\\paperh(\d+)').firstMatch(rtf)?[1] ?? '') ?? 16838) / 20;
-    double mg(String k, double d) => (int.tryParse(RegExp('\\\\marg$k(\\d+)').firstMatch(rtf)?[1] ?? '') ?? (d * 20)) / 20;
-    final deff = int.tryParse(RegExp(r'\\deff(\d+)').firstMatch(rtf)?[1] ?? '') ?? 0;
+    final w =
+        (int.tryParse(RegExp(r'\\paperw(\d+)').firstMatch(rtf)?[1] ?? '') ??
+            11906) /
+        20;
+    final h =
+        (int.tryParse(RegExp(r'\\paperh(\d+)').firstMatch(rtf)?[1] ?? '') ??
+            16838) /
+        20;
+    double mg(String k, double d) =>
+        (int.tryParse(RegExp('\\\\marg$k(\\d+)').firstMatch(rtf)?[1] ?? '') ??
+            (d * 20)) /
+        20;
+    final deff =
+        int.tryParse(RegExp(r'\\deff(\d+)').firstMatch(rtf)?[1] ?? '') ?? 0;
     // v1.0.17: paragraph styles named "heading N" (the stylesheet is
     // skipped below, so its names are read here).
     final headingStyles = <int, int>{};
-    for (final m in RegExp(r'\{[^{}]*?\\s(\d+)(?![a-z\d])[^{}]*?\s([^\\{};]+);\}').allMatches(rtf)) {
-      final h = RegExp(r'^heading\s*(\d)$', caseSensitive: false).firstMatch(m[2]!.trim());
+    for (final m in RegExp(
+      r'\{[^{}]*?\\s(\d+)(?![a-z\d])[^{}]*?\s([^\\{};]+);\}',
+    ).allMatches(rtf)) {
+      final h = RegExp(
+        r'^heading\s*(\d)$',
+        caseSensitive: false,
+      ).firstMatch(m[2]!.trim());
       if (h != null) headingStyles[int.parse(m[1]!)] = int.parse(h[1]!);
     }
 
@@ -506,7 +623,10 @@ class RtfRich {
       underline: st.underline,
       strike: st.strike,
       color: st.color < colors.length ? colors[st.color] : null,
-      highlight: st.highlight > 0 && st.highlight < colors.length ? colors[st.highlight] : null,
+      highlight:
+          st.highlight > 0 && st.highlight < colors.length
+              ? colors[st.highlight]
+              : null,
       vertAlign: st.vert,
       caps: st.caps,
     );
@@ -540,7 +660,10 @@ class RtfRich {
 
     void emit(String s) {
       if (skip || inPict) return;
-      if (runs.isNotEmpty && runs.last.image == null && identical(runs.last.style, _lastStyle) && _lastSt == st.key) {
+      if (runs.isNotEmpty &&
+          runs.last.image == null &&
+          identical(runs.last.style, _lastStyle) &&
+          _lastSt == st.key) {
         runs[runs.length - 1] = RRun(runs.last.text + s, runs.last.style);
       } else {
         final style = rs();
@@ -565,12 +688,25 @@ class RtfRich {
         if (inPict && depth == pictDepth) {
           inPict = false;
           if (pictOk && pictHex.isNotEmpty) {
-            final hex = pictHex.toString().replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
+            final hex = pictHex.toString().replaceAll(
+              RegExp(r'[^0-9a-fA-F]'),
+              '',
+            );
             final bytes = Uint8List(hex.length ~/ 2);
             for (var k = 0; k < bytes.length; k++) {
               bytes[k] = int.parse(hex.substring(k * 2, k * 2 + 2), radix: 16);
             }
-            runs.add(RRun('', rs(), image: RImage(bytes, pictW * picScaleX / 100, pictH * picScaleY / 100)));
+            runs.add(
+              RRun(
+                '',
+                rs(),
+                image: RImage(
+                  bytes,
+                  pictW * picScaleX / 100,
+                  pictH * picScaleY / 100,
+                ),
+              ),
+            );
           }
           pictHex = StringBuffer();
         }
@@ -597,13 +733,21 @@ class RtfRich {
           continue;
         }
         if (d == '\'') {
-          final v = int.tryParse(i + 4 <= n ? rtf.substring(i + 2, i + 4) : '', radix: 16);
+          final v = int.tryParse(
+            i + 4 <= n ? rtf.substring(i + 2, i + 4) : '',
+            radix: 16,
+          );
           i += 4;
           if (pendingSkip > 0) {
             pendingSkip--;
             continue;
           }
-          if (v != null) emit(String.fromCharCode(v >= 0x80 && v < 0xA0 ? _cp1252High[v - 0x80] : v));
+          if (v != null)
+            emit(
+              String.fromCharCode(
+                v >= 0x80 && v < 0xA0 ? _cp1252High[v - 0x80] : v,
+              ),
+            );
           continue;
         }
         if (d == '*') {
@@ -793,7 +937,17 @@ class RtfRich {
           case 'cell':
             endPara();
             rowCells ??= [];
-            rowCells.add(RCell([...cellBlocks], borders: const RBorders(top: RBorder(), left: RBorder(), bottom: RBorder(), right: RBorder())));
+            rowCells.add(
+              RCell(
+                [...cellBlocks],
+                borders: const RBorders(
+                  top: RBorder(),
+                  left: RBorder(),
+                  bottom: RBorder(),
+                  right: RBorder(),
+                ),
+              ),
+            );
             cellBlocks = [];
           case 'row':
             if (rowCells != null) tableRows.add(rowCells);
@@ -851,20 +1005,26 @@ class RtfRich {
 class _St {
   String? font;
   double size = 12;
-  bool bold = false, italic = false, underline = false, strike = false, caps = false;
+  bool bold = false,
+      italic = false,
+      underline = false,
+      strike = false,
+      caps = false;
   int color = 0, highlight = 0, vert = 0;
   _St({this.font});
-  _St copy() => _St(font: font)
-    ..size = size
-    ..bold = bold
-    ..italic = italic
-    ..underline = underline
-    ..strike = strike
-    ..caps = caps
-    ..color = color
-    ..highlight = highlight
-    ..vert = vert;
-  String get key => '$font|$size|$bold|$italic|$underline|$strike|$caps|$color|$highlight|$vert';
+  _St copy() =>
+      _St(font: font)
+        ..size = size
+        ..bold = bold
+        ..italic = italic
+        ..underline = underline
+        ..strike = strike
+        ..caps = caps
+        ..color = color
+        ..highlight = highlight
+        ..vert = vert;
+  String get key =>
+      '$font|$size|$bold|$italic|$underline|$strike|$caps|$color|$highlight|$vert';
 }
 
 class _Pp {

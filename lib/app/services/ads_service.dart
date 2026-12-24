@@ -754,8 +754,7 @@ class AdsService extends GetxService implements FirstOpenAds {
     Duration maxWait = const Duration(seconds: 3),
     bool firstOpen = false,
   }) async {
-    if ((!introDone && !firstOpen) ||
-        !enabled(AdPlacement.appOpenColdStart)) {
+    if ((!introDone && !firstOpen) || !enabled(AdPlacement.appOpenColdStart)) {
       return;
     }
     if (_suppressed) return; // opened to show a file

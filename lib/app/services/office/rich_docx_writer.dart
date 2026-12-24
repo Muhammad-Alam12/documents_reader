@@ -25,7 +25,8 @@ class RichDocxWriter {
 
   static final _rtl = RegExp(r'[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
 
-  static String _hex(int c) => c.toRadixString(16).padLeft(6, '0').toUpperCase();
+  static String _hex(int c) =>
+      c.toRadixString(16).padLeft(6, '0').toUpperCase();
   static int _tw(double pt) => (pt * 20).round();
 
   static Uint8List build(RDoc doc) => _Writer(doc).build();
@@ -163,14 +164,17 @@ class _Writer {
     };
     _media.forEach((name, bytes) => files['word/media/$name'] = bytes);
     final arc = Archive();
-    files.forEach((name, data) => arc.addFile(ArchiveFile(name, data.length, data)));
+    files.forEach(
+      (name, data) => arc.addFile(ArchiveFile(name, data.length, data)),
+    );
     return Uint8List.fromList(ZipEncoder().encode(arc));
   }
 
   final _mediaIds = <String, String>{};
 
   String _sectPr(RSection s) {
-    final w = RichDocxWriter._tw(s.pageWidth), h = RichDocxWriter._tw(s.pageHeight);
+    final w = RichDocxWriter._tw(s.pageWidth),
+        h = RichDocxWriter._tw(s.pageHeight);
     return '<w:sectPr><w:footerReference w:type="default" r:id="rId3"/>'
         '<w:pgSz w:w="$w" w:h="$h"${w > h ? ' w:orient="landscape"' : ''}/>'
         '<w:pgMar w:top="${RichDocxWriter._tw(s.marginTop)}" w:right="${RichDocxWriter._tw(s.marginRight)}" '
@@ -181,9 +185,9 @@ class _Writer {
 
   String _block(RBlock b) {
     switch (b) {
-      case RPageBreak _:
+      case RPageBreak br:
         _listKind = null;
-        return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+        return '<w:p><w:r><w:br w:type="${br.column ? 'column' : 'page'}"/></w:r></w:p>';
       case RPara p:
         return _para(p);
       case RTable t:
@@ -207,7 +211,8 @@ class _Writer {
   String _para(RPara p) {
     // Children in the schema's order (Word refuses others).
     final head = StringBuffer();
-    if (p.heading > 0 && p.heading <= 6) head.write('<w:pStyle w:val="Heading${p.heading}"/>');
+    if (p.heading > 0 && p.heading <= 6)
+      head.write('<w:pStyle w:val="Heading${p.heading}"/>');
     if (p.keepNext) head.write('<w:keepNext/>');
     if (p.pageBreakBefore) head.write('<w:pageBreakBefore/>');
     // Lists: real Word numbering (a new list restarts at its start).
@@ -220,22 +225,30 @@ class _Writer {
         _listNum = _nums.length;
       }
       final level = ((p.indentLeft - 22) / 18).round().clamp(0, 8);
-      head.write('<w:numPr><w:ilvl w:val="$level"/><w:numId w:val="$_listNum"/></w:numPr>');
+      head.write(
+        '<w:numPr><w:ilvl w:val="$level"/><w:numId w:val="$_listNum"/></w:numPr>',
+      );
     } else if (p.heading > 0 || p.runs.isNotEmpty) {
       _listKind = null;
     }
     if (!p.borders.isEmpty) {
-      head.write('<w:pBdr>${_border('top', p.borders.top)}${_border('left', p.borders.left)}'
-          '${_border('bottom', p.borders.bottom)}${_border('right', p.borders.right)}</w:pBdr>');
+      head.write(
+        '<w:pBdr>${_border('top', p.borders.top)}${_border('left', p.borders.left)}'
+        '${_border('bottom', p.borders.bottom)}${_border('right', p.borders.right)}</w:pBdr>',
+      );
     }
     if (p.shading != null) {
-      head.write('<w:shd w:val="clear" w:color="auto" w:fill="${RichDocxWriter._hex(p.shading!)}"/>');
+      head.write(
+        '<w:shd w:val="clear" w:color="auto" w:fill="${RichDocxWriter._hex(p.shading!)}"/>',
+      );
     }
     if (p.tabs.isNotEmpty) {
       head.write('<w:tabs>');
       for (final t in p.tabs) {
-        head.write('<w:tab w:val="${t.align}" w:pos="${RichDocxWriter._tw(t.pos)}"'
-            '${t.leader != 'none' ? ' w:leader="${t.leader}"' : ''}/>');
+        head.write(
+          '<w:tab w:val="${t.align}" w:pos="${RichDocxWriter._tw(t.pos)}"'
+          '${t.leader != 'none' ? ' w:leader="${t.leader}"' : ''}/>',
+        );
       }
       head.write('</w:tabs>');
     }
@@ -243,13 +256,19 @@ class _Writer {
     if (rtl) head.write('<w:bidi/>');
     final line = switch (p.lineRule) {
       'exact' => ' w:line="${RichDocxWriter._tw(p.line)}" w:lineRule="exact"',
-      'atLeast' => ' w:line="${RichDocxWriter._tw(p.line)}" w:lineRule="atLeast"',
+      'atLeast' =>
+        ' w:line="${RichDocxWriter._tw(p.line)}" w:lineRule="atLeast"',
       _ => ' w:line="${(p.line * 240).round()}" w:lineRule="auto"',
     };
-    head.write('<w:spacing w:before="${RichDocxWriter._tw(p.spaceBefore)}" w:after="${RichDocxWriter._tw(p.spaceAfter)}"$line/>');
-    if (p.label == null && (p.indentLeft != 0 || p.indentRight != 0 || p.firstLine != 0)) {
-      head.write('<w:ind w:left="${RichDocxWriter._tw(p.indentLeft)}" w:right="${RichDocxWriter._tw(p.indentRight)}"'
-          '${p.firstLine < 0 ? ' w:hanging="${RichDocxWriter._tw(-p.firstLine)}"' : ' w:firstLine="${RichDocxWriter._tw(p.firstLine)}"'}/>');
+    head.write(
+      '<w:spacing w:before="${RichDocxWriter._tw(p.spaceBefore)}" w:after="${RichDocxWriter._tw(p.spaceAfter)}"$line/>',
+    );
+    if (p.label == null &&
+        (p.indentLeft != 0 || p.indentRight != 0 || p.firstLine != 0)) {
+      head.write(
+        '<w:ind w:left="${RichDocxWriter._tw(p.indentLeft)}" w:right="${RichDocxWriter._tw(p.indentRight)}"'
+        '${p.firstLine < 0 ? ' w:hanging="${RichDocxWriter._tw(-p.firstLine)}"' : ' w:firstLine="${RichDocxWriter._tw(p.firstLine)}"'}/>',
+      );
     }
     final jc = switch (p.align) {
       'center' => 'center',
@@ -265,9 +284,13 @@ class _Writer {
       final looks = _headRuns[level] ??= [];
       for (final r in p.runs) {
         final t = r.text.trim();
-        if (r.image != null || r.field != null || t.isEmpty || r.style.hidden) continue;
+        if (r.image != null || r.field != null || t.isEmpty || r.style.hidden)
+          continue;
         final s = r.style;
-        looks.add(((s.font ?? p.markStyle.font, s.size, s.bold, s.italic, s.color), t.length));
+        looks.add((
+          (s.font ?? p.markStyle.font, s.size, s.bold, s.italic, s.color),
+          t.length,
+        ));
       }
     }
     _inHeading = level;
@@ -283,7 +306,9 @@ class _Writer {
     if (s.font != null && !heading) {
       _fonts.add(s.font!);
       final f = RichDocxWriter._esc(s.font!);
-      b.write('<w:rFonts w:ascii="$f" w:hAnsi="$f" w:cs="$f" w:eastAsia="$f"/>');
+      b.write(
+        '<w:rFonts w:ascii="$f" w:hAnsi="$f" w:cs="$f" w:eastAsia="$f"/>',
+      );
     }
     if (s.bold) {
       b.write('<w:b/><w:bCs/>');
@@ -304,12 +329,14 @@ class _Writer {
     } else if (explicit) {
       b.write('<w:color w:val="auto"/>');
     }
-    if (s.spacing != 0) b.write('<w:spacing w:val="${RichDocxWriter._tw(s.spacing)}"/>');
+    if (s.spacing != 0)
+      b.write('<w:spacing w:val="${RichDocxWriter._tw(s.spacing)}"/>');
     if (!heading) {
       final hs = (s.size * 2).round();
       b.write('<w:sz w:val="$hs"/><w:szCs w:val="$hs"/>');
     }
-    final hlName = s.highlight == null ? null : RichDocxWriter.highlightName(s.highlight!);
+    final hlName =
+        s.highlight == null ? null : RichDocxWriter.highlightName(s.highlight!);
     if (hlName != null) b.write('<w:highlight w:val="$hlName"/>');
     if (s.doubleUnderline) {
       b.write('<w:u w:val="double"/>');
@@ -317,22 +344,28 @@ class _Writer {
       b.write('<w:u w:val="single"/>');
     }
     if (s.highlight != null && hlName == null) {
-      b.write('<w:shd w:val="clear" w:color="auto" w:fill="${RichDocxWriter._hex(s.highlight!)}"/>');
+      b.write(
+        '<w:shd w:val="clear" w:color="auto" w:fill="${RichDocxWriter._hex(s.highlight!)}"/>',
+      );
     }
     if (s.vertAlign != 0) {
-      b.write('<w:vertAlign w:val="${s.vertAlign > 0 ? 'superscript' : 'subscript'}"/>');
+      b.write(
+        '<w:vertAlign w:val="${s.vertAlign > 0 ? 'superscript' : 'subscript'}"/>',
+      );
     }
     return b.toString();
   }
 
   String _run(RRun r) {
-    final pr = '<w:rPr>${_rPr(r.style, false, explicit: _inHeading > 0)}</w:rPr>';
+    final pr =
+        '<w:rPr>${_rPr(r.style, false, explicit: _inHeading > 0)}</w:rPr>';
     String body;
     if (r.image != null) {
       body = '<w:r>$pr${_drawing(r.image!)}</w:r>';
     } else if (r.field != null) {
       final instr = r.field == RField.page ? 'PAGE' : 'NUMPAGES';
-      body = '<w:r>$pr<w:fldChar w:fldCharType="begin"/></w:r><w:r>$pr<w:instrText xml:space="preserve"> $instr </w:instrText></w:r>'
+      body =
+          '<w:r>$pr<w:fldChar w:fldCharType="begin"/></w:r><w:r>$pr<w:instrText xml:space="preserve"> $instr </w:instrText></w:r>'
           '<w:r>$pr<w:fldChar w:fldCharType="separate"/></w:r><w:r>$pr<w:t>1</w:t></w:r><w:r>$pr<w:fldChar w:fldCharType="end"/></w:r>';
     } else {
       final b = StringBuffer('<w:r>$pr');
@@ -342,14 +375,18 @@ class _Writer {
         final parts = lines[i].split('\t');
         for (var j = 0; j < parts.length; j++) {
           if (j > 0) b.write('<w:tab/>');
-          if (parts[j].isNotEmpty) b.write('<w:t xml:space="preserve">${RichDocxWriter._esc(parts[j])}</w:t>');
+          if (parts[j].isNotEmpty)
+            b.write(
+              '<w:t xml:space="preserve">${RichDocxWriter._esc(parts[j])}</w:t>',
+            );
         }
       }
       b.write('</w:r>');
       body = b.toString();
     }
     final link = r.style.link;
-    if (link != null && (link.startsWith('http') || link.startsWith('mailto:'))) {
+    if (link != null &&
+        (link.startsWith('http') || link.startsWith('mailto:'))) {
       final id = _links.putIfAbsent(link, _rel);
       return '<w:hyperlink r:id="$id">$body</w:hyperlink>';
     }
@@ -377,17 +414,27 @@ class _Writer {
   }
 
   String _table(RTable t) {
-    final cols = t.rows.fold<int>(0, (m, r) => r.cells.fold<int>(0, (a, c) => a + c.span) > m ? r.cells.fold<int>(0, (a, c) => a + c.span) : m);
+    final cols = t.rows.fold<int>(
+      0,
+      (m, r) =>
+          r.cells.fold<int>(0, (a, c) => a + c.span) > m
+              ? r.cells.fold<int>(0, (a, c) => a + c.span)
+              : m,
+    );
     var grid = t.grid.where((g) => g > 0).toList();
     if (grid.length != cols) {
       final total = t.width ?? 450.0;
       grid = List.filled(cols, total / (cols == 0 ? 1 : cols));
     }
-    final b = StringBuffer('<w:tbl><w:tblPr><w:tblW w:w="${t.widthPct != null ? (t.widthPct! * 5000).round() : 0}" w:type="${t.widthPct != null ? 'pct' : 'auto'}"/>');
+    final b = StringBuffer(
+      '<w:tbl><w:tblPr><w:tblW w:w="${t.widthPct != null ? (t.widthPct! * 5000).round() : 0}" w:type="${t.widthPct != null ? 'pct' : 'auto'}"/>',
+    );
     if (t.align != 'left') b.write('<w:jc w:val="${t.align}"/>');
     if (!t.borders.isEmpty) {
-      b.write('<w:tblBorders>${_border('top', t.borders.top)}${_border('left', t.borders.left)}${_border('bottom', t.borders.bottom)}'
-          '${_border('right', t.borders.right)}${_border('insideH', t.borders.insideH)}${_border('insideV', t.borders.insideV)}</w:tblBorders>');
+      b.write(
+        '<w:tblBorders>${_border('top', t.borders.top)}${_border('left', t.borders.left)}${_border('bottom', t.borders.bottom)}'
+        '${_border('right', t.borders.right)}${_border('insideH', t.borders.insideH)}${_border('insideV', t.borders.insideV)}</w:tblBorders>',
+      );
     }
     b.write('<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>');
     for (final g in grid) {
@@ -395,7 +442,9 @@ class _Writer {
     }
     b.write('</w:tblGrid>');
     for (final r in t.rows) {
-      b.write('<w:tr><w:trPr>${r.header ? '<w:tblHeader/>' : ''}${r.height > 0 ? '<w:trHeight w:val="${RichDocxWriter._tw(r.height)}"/>' : ''}</w:trPr>');
+      b.write(
+        '<w:tr><w:trPr>${r.header ? '<w:tblHeader/>' : ''}${r.height > 0 ? '<w:trHeight w:val="${RichDocxWriter._tw(r.height)}"/>' : ''}</w:trPr>',
+      );
       var col = 0;
       for (final c in r.cells) {
         var w = 0.0;
@@ -403,14 +452,24 @@ class _Writer {
           w += grid[k];
         }
         col += c.span;
-        b.write('<w:tc><w:tcPr><w:tcW w:w="${RichDocxWriter._tw(w)}" w:type="dxa"/>');
+        b.write(
+          '<w:tc><w:tcPr><w:tcW w:w="${RichDocxWriter._tw(w)}" w:type="dxa"/>',
+        );
         if (c.span > 1) b.write('<w:gridSpan w:val="${c.span}"/>');
-        if (c.vMerge != null) b.write('<w:vMerge${c.vMerge == 'restart' ? ' w:val="restart"' : ''}/>');
+        if (c.vMerge != null)
+          b.write(
+            '<w:vMerge${c.vMerge == 'restart' ? ' w:val="restart"' : ''}/>',
+          );
         if (!c.borders.isEmpty) {
-          b.write('<w:tcBorders>${_border('top', c.borders.top)}${_border('left', c.borders.left)}'
-              '${_border('bottom', c.borders.bottom)}${_border('right', c.borders.right)}</w:tcBorders>');
+          b.write(
+            '<w:tcBorders>${_border('top', c.borders.top)}${_border('left', c.borders.left)}'
+            '${_border('bottom', c.borders.bottom)}${_border('right', c.borders.right)}</w:tcBorders>',
+          );
         }
-        if (c.fill != null) b.write('<w:shd w:val="clear" w:color="auto" w:fill="${RichDocxWriter._hex(c.fill!)}"/>');
+        if (c.fill != null)
+          b.write(
+            '<w:shd w:val="clear" w:color="auto" w:fill="${RichDocxWriter._hex(c.fill!)}"/>',
+          );
         if (c.vAlign != 'top') b.write('<w:vAlign w:val="${c.vAlign}"/>');
         b.write('</w:tcPr>');
         final saved = _listKind;
@@ -432,7 +491,13 @@ class _Writer {
   }
 
   String _styles() {
-    String heading(int n, double size, {bool italic = false, int color = 0x1F3864, String font = 'Calibri Light'}) =>
+    String heading(
+      int n,
+      double size, {
+      bool italic = false,
+      int color = 0x1F3864,
+      String font = 'Calibri Light',
+    }) =>
         '<w:style w:type="paragraph" w:styleId="Heading$n"><w:name w:val="heading $n"/><w:basedOn w:val="Normal"/>'
         '<w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/>'
         '<w:spacing w:before="${n <= 2 ? 240 : 160}" w:after="80"/><w:outlineLvl w:val="${n - 1}"/></w:pPr>'
@@ -459,13 +524,20 @@ class _Writer {
   /// Heading [level] shaped like the document's own headings of that level
   /// (v1.0.17), or null when it has none.
   String? _own(int level) {
-    final look = WordHeadingStyles.dominant<(String?, double, bool, bool, int?)>(
-      _headRuns[level] ?? const [],
-    );
+    final look =
+        WordHeadingStyles.dominant<(String?, double, bool, bool, int?)>(
+          _headRuns[level] ?? const [],
+        );
     final paras = _headParas[level] ?? const <RPara>[];
     if (look == null || paras.isEmpty) return null;
-    final exact = [for (final p in paras) if (p.lineRule == 'exact' && p.line > 0) p.line];
-    final auto = [for (final p in paras) if (p.lineRule == 'auto' && p.line > 0) p.line];
+    final exact = [
+      for (final p in paras)
+        if (p.lineRule == 'exact' && p.line > 0) p.line,
+    ];
+    final auto = [
+      for (final p in paras)
+        if (p.lineRule == 'auto' && p.line > 0) p.line,
+    ];
     return WordHeadingStyles.style(
       level,
       HeadingLook(
@@ -474,10 +546,16 @@ class _Writer {
         bold: look.$3,
         italic: look.$4,
         color: look.$5,
-        before: WordHeadingStyles.median([for (final p in paras) p.spaceBefore]),
+        before: WordHeadingStyles.median([
+          for (final p in paras) p.spaceBefore,
+        ]),
         after: WordHeadingStyles.median([for (final p in paras) p.spaceAfter]),
-        lineExact: exact.length * 2 > paras.length ? WordHeadingStyles.median(exact) : 0,
-        lineAuto: auto.length * 2 > paras.length ? WordHeadingStyles.median(auto) : 0,
+        lineExact:
+            exact.length * 2 > paras.length
+                ? WordHeadingStyles.median(exact)
+                : 0,
+        lineAuto:
+            auto.length * 2 > paras.length ? WordHeadingStyles.median(auto) : 0,
       ),
     );
   }
@@ -490,19 +568,30 @@ class _Writer {
     const bullets = ['•', '◦', '▪'];
     for (final kind in ['bullet', 'decimal']) {
       final id = kind == 'bullet' ? 0 : 1;
-      b.write('<w:abstractNum w:abstractNumId="$id"><w:multiLevelType w:val="hybridMultilevel"/>');
+      b.write(
+        '<w:abstractNum w:abstractNumId="$id"><w:multiLevelType w:val="hybridMultilevel"/>',
+      );
       for (var l = 0; l < 9; l++) {
         final text = kind == 'bullet' ? bullets[l % 3] : '%${l + 1}.';
-        final fmt = kind == 'bullet' ? 'bullet' : (l % 3 == 0 ? 'decimal' : (l % 3 == 1 ? 'lowerLetter' : 'lowerRoman'));
-        b.write('<w:lvl w:ilvl="$l"><w:start w:val="1"/><w:numFmt w:val="$fmt"/><w:lvlText w:val="$text"/>'
-            '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 + l * 360}" w:hanging="360"/></w:pPr></w:lvl>');
+        final fmt =
+            kind == 'bullet'
+                ? 'bullet'
+                : (l % 3 == 0
+                    ? 'decimal'
+                    : (l % 3 == 1 ? 'lowerLetter' : 'lowerRoman'));
+        b.write(
+          '<w:lvl w:ilvl="$l"><w:start w:val="1"/><w:numFmt w:val="$fmt"/><w:lvlText w:val="$text"/>'
+          '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 + l * 360}" w:hanging="360"/></w:pPr></w:lvl>',
+        );
       }
       b.write('</w:abstractNum>');
     }
     for (var i = 0; i < _nums.length; i++) {
       final abs = _nums[i] == 'bullet' ? 0 : 1;
-      b.write('<w:num w:numId="${i + 1}"><w:abstractNumId w:val="$abs"/>'
-          '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>');
+      b.write(
+        '<w:num w:numId="${i + 1}"><w:abstractNumId w:val="$abs"/>'
+        '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>',
+      );
     }
     b.write('</w:numbering>');
     return b.toString();

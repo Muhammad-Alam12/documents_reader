@@ -61,7 +61,15 @@ class PptxPicture {
   final String ext; // 'png' or 'jpeg'
   final double x, y, w, h;
   final String alt;
-  const PptxPicture(this.bytes, this.x, this.y, this.w, this.h, {this.ext = 'png', this.alt = ''});
+  const PptxPicture(
+    this.bytes,
+    this.x,
+    this.y,
+    this.w,
+    this.h, {
+    this.ext = 'png',
+    this.alt = '',
+  });
 }
 
 /// A slide made of pictures (the first may fill the slide as its
@@ -70,7 +78,11 @@ class PptxSlide {
   final int? background;
   final List<PptxPicture> pictures;
   final List<PptxText> texts;
-  const PptxSlide({this.background, this.pictures = const [], this.texts = const []});
+  const PptxSlide({
+    this.background,
+    this.pictures = const [],
+    this.texts = const [],
+  });
 }
 
 /// Writes a minimal, valid PowerPoint (.pptx) package in pure Dart where
@@ -100,7 +112,15 @@ class PptxWriter {
       for (final s in slides)
         PptxSlide(
           pictures: [
-            PptxPicture(s.image, 0, 0, widthPt, heightPt, ext: s.ext, alt: s.altText),
+            PptxPicture(
+              s.image,
+              0,
+              0,
+              widthPt,
+              heightPt,
+              ext: s.ext,
+              alt: s.altText,
+            ),
           ],
         ),
     ],
@@ -286,17 +306,21 @@ class PptxWriter {
       for (final t in s.texts) {
         final paras = StringBuffer();
         for (final line in t.lines) {
-          paras.write('<a:p><a:pPr algn="${t.align}">'
-              '${t.lineSpacing > 0 ? '<a:lnSpc><a:spcPts val="${(t.lineSpacing * k * 100).round()}"/></a:lnSpc>' : ''}'
-              '<a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>');
+          paras.write(
+            '<a:p><a:pPr algn="${t.align}">'
+            '${t.lineSpacing > 0 ? '<a:lnSpc><a:spcPts val="${(t.lineSpacing * k * 100).round()}"/></a:lnSpc>' : ''}'
+            '<a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>',
+          );
           for (final r in line) {
             final f = _esc(r.font);
-            paras.write('<a:r><a:rPr lang="en-US" sz="${(r.size * k * 100).round().clamp(100, 400000)}"'
-                '${r.bold ? ' b="1"' : ''}${r.italic ? ' i="1"' : ''}${r.underline ? ' u="sng"' : ''}'
-                '${r.strike ? ' strike="sngStrike"' : ''} dirty="0">'
-                '${r.color != null ? '<a:solidFill><a:srgbClr val="${_hex(r.color!)}"/></a:solidFill>' : '<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'}'
-                '${r.highlight != null ? '<a:highlight><a:srgbClr val="${_hex(r.highlight!)}"/></a:highlight>' : ''}'
-                '<a:latin typeface="$f"/><a:cs typeface="$f"/></a:rPr><a:t>${_esc(r.text)}</a:t></a:r>');
+            paras.write(
+              '<a:r><a:rPr lang="en-US" sz="${(r.size * k * 100).round().clamp(100, 400000)}"'
+              '${r.bold ? ' b="1"' : ''}${r.italic ? ' i="1"' : ''}${r.underline ? ' u="sng"' : ''}'
+              '${r.strike ? ' strike="sngStrike"' : ''} dirty="0">'
+              '${r.color != null ? '<a:solidFill><a:srgbClr val="${_hex(r.color!)}"/></a:solidFill>' : '<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'}'
+              '${r.highlight != null ? '<a:highlight><a:srgbClr val="${_hex(r.highlight!)}"/></a:highlight>' : ''}'
+              '<a:latin typeface="$f"/><a:cs typeface="$f"/></a:rPr><a:t>${_esc(r.text)}</a:t></a:r>',
+            );
           }
           paras.write('</a:p>');
         }
@@ -311,9 +335,10 @@ class PptxWriter {
       }
       // v1.0.16: every slide states its background (white unless the page
       // had its own colour), so no viewer falls back to a dark default.
-      final bg = s.background == null
-          ? _whiteBg
-          : '<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${_hex(s.background!)}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>';
+      final bg =
+          s.background == null
+              ? _whiteBg
+              : '<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${_hex(s.background!)}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>';
       text(
         'ppt/slides/slide$i.xml',
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'

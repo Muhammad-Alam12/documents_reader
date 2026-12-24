@@ -32,9 +32,11 @@ class PdfToXlsx {
     if (pages.length <= 50) {
       for (var i = 0; i < pages.length; i++) {
         sheets.add(
-          _sheet('Page ${i + 1}', [pages[i]], [
-            i < pngs.length ? pngs[i] : null,
-          ]),
+          _sheet(
+            'Page ${i + 1}',
+            [pages[i]],
+            [i < pngs.length ? pngs[i] : null],
+          ),
         );
       }
     } else {
@@ -57,7 +59,15 @@ class PdfToXlsx {
 
   /// True when a pixel row between [y0] and [y1] (points) is drawn across
   /// at least 85 % of [l]..[r]: a table rule.
-  static bool _ruleIn(img.Image im, double scale, int bg, double l, double r, double y0, double y1) {
+  static bool _ruleIn(
+    img.Image im,
+    double scale,
+    int bg,
+    double l,
+    double r,
+    double y0,
+    double y1,
+  ) {
     final py0 = (y0 * scale).floor().clamp(0, im.height - 1);
     final py1 = (y1 * scale).ceil().clamp(0, im.height - 1);
     final px0 = (l * scale).floor().clamp(0, im.width - 1);
@@ -71,7 +81,10 @@ class PdfToXlsx {
         final p = im.getPixel(x, y);
         final d = math.max(
           (p.r.toInt() - ((bg >> 16) & 255)).abs(),
-          math.max((p.g.toInt() - ((bg >> 8) & 255)).abs(), (p.b.toInt() - (bg & 255)).abs()),
+          math.max(
+            (p.g.toInt() - ((bg >> 8) & 255)).abs(),
+            (p.b.toInt() - (bg & 255)).abs(),
+          ),
         );
         if (d > 60) hit++;
       }
@@ -127,7 +140,10 @@ class PdfToXlsx {
   }
 
   static Rect0 _bounds(Iterable<PWord> ws) {
-    var l = double.infinity, t = double.infinity, r = -double.infinity, b = -double.infinity;
+    var l = double.infinity,
+        t = double.infinity,
+        r = -double.infinity,
+        b = -double.infinity;
     for (final w in ws) {
       l = math.min(l, w.r.left);
       t = math.min(t, w.r.top);
@@ -156,7 +172,10 @@ class PdfToXlsx {
       final page = pages[pi];
       if (pi > 0) out.add(const []);
       final raster = _raster(pi < pngs.length ? pngs[pi] : null, page);
-      var words = page.words.where((w) => w.text.trim().isNotEmpty && !w.rotated).toList();
+      var words =
+          page.words
+              .where((w) => w.text.trim().isNotEmpty && !w.rotated)
+              .toList();
       // Pictures and table rules on the rendered page.
       final pictures = <(Rect, Uint8List, String)>[];
       if (raster != null) {
@@ -165,8 +184,13 @@ class PdfToXlsx {
           for (final reg in PdfLayout.regions(im, scale, words)) {
             if (reg.thin) continue;
             final inside =
-                words.where((w) => reg.r.inflate(2).contains(w.r.center)).toList();
-            final textArea = inside.fold<double>(0, (a, w) => a + w.r.width * w.r.height);
+                words
+                    .where((w) => reg.r.inflate(2).contains(w.r.center))
+                    .toList();
+            final textArea = inside.fold<double>(
+              0,
+              (a, w) => a + w.r.width * w.r.height,
+            );
             // Mostly text on a shaded panel: keep the text in the cells.
             if (textArea > reg.r.width * reg.r.height * 0.25) continue;
             final box = reg.r.inflate(1);
@@ -180,7 +204,9 @@ class PdfToXlsx {
             final big = crop.width * crop.height > 250000;
             pictures.add((
               box,
-              Uint8List.fromList(big ? img.encodeJpg(crop, quality: 88) : img.encodePng(crop)),
+              Uint8List.fromList(
+                big ? img.encodeJpg(crop, quality: 88) : img.encodePng(crop),
+              ),
               big ? 'jpeg' : 'png',
             ));
             if (inside.isNotEmpty) {
@@ -197,7 +223,16 @@ class PdfToXlsx {
           out.add([const XCell.text('(no text on this page)')]);
         }
         for (final (box, bytes, ext) in pictures) {
-          images.add(XImage(bytes, ext: ext, row: out.length, col: 0, widthPt: box.width, heightPt: box.height));
+          images.add(
+            XImage(
+              bytes,
+              ext: ext,
+              row: out.length,
+              col: 0,
+              widthPt: box.width,
+              heightPt: box.height,
+            ),
+          );
         }
         continue;
       }
@@ -307,7 +342,13 @@ class PdfToXlsx {
               var marked = 0, under = 0, struck = 0;
               int? highlight;
               for (final w in cell) {
-                final d = PdfLayout.decorations(im, scale, w, bg, row: rows[ri]);
+                final d = PdfLayout.decorations(
+                  im,
+                  scale,
+                  w,
+                  bg,
+                  row: rows[ri],
+                );
                 if (d.$1) under++;
                 if (d.$2) struck++;
                 highlight ??= d.$3;
@@ -319,12 +360,16 @@ class PdfToXlsx {
               }
               final chars = cell.fold<int>(0, (a, w) => a + w.text.length);
               if (colors.isNotEmpty && marked * 2 >= chars) {
-                color = colors.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+                color =
+                    colors.entries
+                        .reduce((a, b) => a.value >= b.value ? a : b)
+                        .key;
               }
               underline = under * 2 > cell.length;
               strike = struck * 2 > cell.length;
               final bandL = l, bandRight = bandR;
-              fill = highlight ??
+              fill =
+                  highlight ??
                   _fillOf(
                     im,
                     scale,
@@ -412,32 +457,46 @@ class PdfToXlsx {
       align: f.align == 'center' ? 'center' : null,
       numFmt: code,
     );
-    final money = RegExp(r'^(\(?)([-+]?)([$€£¥₹])\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\)?)$').firstMatch(t);
+    final money = RegExp(
+      r'^(\(?)([-+]?)([$€£¥₹])\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\)?)$',
+    ).firstMatch(t);
     if (money != null) {
       final neg = money[1] == '(' || money[2] == '-';
       final v = num.parse('${money[4]!.replaceAll(',', '')}${money[5] ?? ''}');
       final dec = (money[5]?.length ?? 1) - 1;
       final sym = money[3]!;
-      return XCell.number(neg ? -v : v, fmt: withFmt('"$sym"#,##0${dec > 0 ? '.${'0' * dec}' : ''}'));
+      return XCell.number(
+        neg ? -v : v,
+        fmt: withFmt('"$sym"#,##0${dec > 0 ? '.${'0' * dec}' : ''}'),
+      );
     }
     final pct = RegExp(r'^([-+]?\d+(?:\.\d+)?)\s?%$').firstMatch(t);
     if (pct != null) {
       final v = num.parse(pct[1]!) / 100;
       final dec = pct[1]!.contains('.') ? pct[1]!.split('.')[1].length : 0;
-      return XCell.number(v, fmt: withFmt('0${dec > 0 ? '.${'0' * dec}' : ''}%'));
+      return XCell.number(
+        v,
+        fmt: withFmt('0${dec > 0 ? '.${'0' * dec}' : ''}%'),
+      );
     }
     final neg = RegExp(r'^\((\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\)$').firstMatch(t);
     if (neg != null) {
       final v = num.parse('${neg[1]!.replaceAll(',', '')}${neg[2] ?? ''}');
-      return XCell.number(-v, fmt: withFmt('#,##0${neg[2] != null ? '.${'0' * (neg[2]!.length - 1)}' : ''};(#,##0${neg[2] != null ? '.${'0' * (neg[2]!.length - 1)}' : ''})'));
+      return XCell.number(
+        -v,
+        fmt: withFmt(
+          '#,##0${neg[2] != null ? '.${'0' * (neg[2]!.length - 1)}' : ''};(#,##0${neg[2] != null ? '.${'0' * (neg[2]!.length - 1)}' : ''})',
+        ),
+      );
     }
     final n = XCell.parseNumber(t);
     if (n != null) {
       final grouped = t.contains(',');
       final dec = t.contains('.') ? t.split('.')[1].length : 0;
-      final code = grouped
-          ? '#,##0${dec > 0 ? '.${'0' * dec}' : ''}'
-          : (dec > 0 ? '0.${'0' * dec}' : null);
+      final code =
+          grouped
+              ? '#,##0${dec > 0 ? '.${'0' * dec}' : ''}'
+              : (dec > 0 ? '0.${'0' * dec}' : null);
       return XCell.number(n, fmt: withFmt(code));
     }
     return XCell.text(t, fmt: f);

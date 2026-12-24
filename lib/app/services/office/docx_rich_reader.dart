@@ -86,29 +86,31 @@ class DocxRichReader {
     final e = _c(parent, local);
     if (e == null) return null;
     final v = _a(e, 'val');
-    return v == null || !(v == '0' || v == 'false' || v == 'off' || v == 'none');
+    return v == null ||
+        !(v == '0' || v == 'false' || v == 'off' || v == 'none');
   }
 
   final _relCache = <String, Map<String, (String, bool)>>{};
 
   /// Relationship id -> (target path or URL, external).
-  Map<String, (String, bool)> _rels(String part) =>
-      _relCache.putIfAbsent(part, () {
-        final dir = part.contains('/')
-            ? part.substring(0, part.lastIndexOf('/'))
-            : '';
-        final name = part.split('/').last;
-        final doc = _xml('$dir/_rels/$name.rels');
-        final out = <String, (String, bool)>{};
-        if (doc == null) return out;
-        for (final r in doc.findAllElements('Relationship', namespaceUri: '*')) {
-          final ext = r.getAttribute('TargetMode') == 'External';
-          var t = r.getAttribute('Target') ?? '';
-          if (!ext) t = _resolve(dir, t);
-          out[r.getAttribute('Id') ?? ''] = (t, ext);
-        }
-        return out;
-      });
+  Map<String, (String, bool)> _rels(String part) => _relCache.putIfAbsent(
+    part,
+    () {
+      final dir =
+          part.contains('/') ? part.substring(0, part.lastIndexOf('/')) : '';
+      final name = part.split('/').last;
+      final doc = _xml('$dir/_rels/$name.rels');
+      final out = <String, (String, bool)>{};
+      if (doc == null) return out;
+      for (final r in doc.findAllElements('Relationship', namespaceUri: '*')) {
+        final ext = r.getAttribute('TargetMode') == 'External';
+        var t = r.getAttribute('Target') ?? '';
+        if (!ext) t = _resolve(dir, t);
+        out[r.getAttribute('Id') ?? ''] = (t, ext);
+      }
+      return out;
+    },
+  );
 
   static String _resolve(String dir, String target) {
     if (target.startsWith('/')) return target.substring(1);
@@ -129,7 +131,11 @@ class DocxRichReader {
     return int.tryParse(v, radix: 16);
   }
 
-  int? _color(XmlElement? e, {String val = 'val', String theme = 'themeColor'}) {
+  int? _color(
+    XmlElement? e, {
+    String val = 'val',
+    String theme = 'themeColor',
+  }) {
     if (e == null) return null;
     final t = _a(e, theme);
     if (t != null) {
@@ -159,7 +165,8 @@ class DocxRichReader {
           return x.round().clamp(0, 255);
         }
 
-        c = (ch((c >> 16) & 0xFF) << 16) |
+        c =
+            (ch((c >> 16) & 0xFF) << 16) |
             (ch((c >> 8) & 0xFF) << 8) |
             ch(c & 0xFF);
         return c;
@@ -172,22 +179,22 @@ class DocxRichReader {
   void _loadTheme() {
     final doc = _xml('word/theme/theme1.xml');
     if (doc == null) return;
-    final scheme = doc.findAllElements('clrScheme', namespaceUri: '*').firstOrNull;
+    final scheme =
+        doc.findAllElements('clrScheme', namespaceUri: '*').firstOrNull;
     for (final c in scheme?.childElements ?? const <XmlElement>[]) {
       for (final v in c.childElements) {
-        final hex = v.localName == 'srgbClr'
-            ? _hex(v.getAttribute('val'))
-            : v.localName == 'sysClr'
-            ? _hex(v.getAttribute('lastClr'))
-            : null;
+        final hex =
+            v.localName == 'srgbClr'
+                ? _hex(v.getAttribute('val'))
+                : v.localName == 'sysClr'
+                ? _hex(v.getAttribute('lastClr'))
+                : null;
         if (hex != null) _theme[c.localName] = hex;
       }
     }
     final fs = doc.findAllElements('fontScheme', namespaceUri: '*').firstOrNull;
-    String? face(String which, String script) => _a(
-      _c(_c(fs, which), script),
-      'typeface',
-    );
+    String? face(String which, String script) =>
+        _a(_c(_c(fs, which), script), 'typeface');
     _majorFont = face('majorFont', 'latin') ?? _majorFont;
     _minorFont = face('minorFont', 'latin') ?? _minorFont;
     _majorEa = face('majorFont', 'ea');
@@ -358,9 +365,10 @@ class DocxRichReader {
     // A section without its own header/footer keeps the previous one's.
     List<RBlock>? hf(String kind, String type) {
       final key = '$kind/$type';
-      final has = _cs(sp, '${kind}Reference').any(
-        (r) => (_a(r, 'type') ?? 'default') == type,
-      );
+      final has = _cs(
+        sp,
+        '${kind}Reference',
+      ).any((r) => (_a(r, 'type') ?? 'default') == type);
       if (!has) return _lastHF[key];
       return _lastHF[key] = _hfRead(sp, part, kind, type);
     }
@@ -388,7 +396,9 @@ class DocxRichReader {
       pageStart: start,
       background: background,
       columns: n.clamp(1, 6),
-      columnSpace: (_num(cols, 'space') ?? 720) / 20,
+      columnSpace:
+          (_num(cols, 'space') ?? _num(_c(cols, 'col'), 'space') ?? 720) / 20,
+      continuous: _a(_c(sp, 'type'), 'val') == 'continuous',
     );
   }
 
@@ -419,8 +429,8 @@ class DocxRichReader {
         final t = _table(e, part);
         if (t != null) out.add(t);
       case 'sdt':
-        for (final c in _c(e, 'sdtContent')?.childElements ??
-            const <XmlElement>[]) {
+        for (final c
+            in _c(e, 'sdtContent')?.childElements ?? const <XmlElement>[]) {
           _block(c, part, out, tc);
         }
       case 'customXml':
@@ -505,8 +515,7 @@ class DocxRichReader {
         if (s != null) return s;
       }
     }
-    return int.tryParse(_a(_c(_level(numId, ilvl), 'start'), 'val') ?? '') ??
-        1;
+    return int.tryParse(_a(_c(_level(numId, ilvl), 'start'), 'val') ?? '') ?? 1;
   }
 
   /// The label of the next item of list [numId] at [ilvl].
@@ -540,9 +549,10 @@ class DocxRichReader {
         counts[l] = _startOf(numId, l);
         started[l] = true;
       }
-      final lf = l == ilvl
-          ? fmt
-          : (_a(_c(_level(numId, l), 'numFmt'), 'val') ?? 'decimal');
+      final lf =
+          l == ilvl
+              ? fmt
+              : (_a(_c(_level(numId, l), 'numFmt'), 'val') ?? 'decimal');
       final isLgl = _c(lvl, 'isLgl') != null;
       return _fmtNum(counts[l], isLgl ? 'decimal' : lf);
     });
@@ -619,7 +629,21 @@ class DocxRichReader {
   static String _roman(int n) {
     if (n <= 0 || n > 3999) return '$n';
     const v = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
-    const s = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'];
+    const s = [
+      'M',
+      'CM',
+      'D',
+      'CD',
+      'C',
+      'XC',
+      'L',
+      'XL',
+      'X',
+      'IX',
+      'V',
+      'IV',
+      'I',
+    ];
     final b = StringBuffer();
     var x = n;
     for (var i = 0; i < v.length; i++) {
@@ -711,11 +735,12 @@ class DocxRichReader {
         // Bullet glyph fonts are mapped to Unicode characters.
         final ls = _style(lr);
         final fontName = ls.font?.toLowerCase() ?? '';
-        labelStyle = fontName.contains('symbol') ||
-                fontName.contains('wingdings') ||
-                fontName.contains('webdings')
-            ? ls.copyWith(font: mark.font, underline: false)
-            : ls.copyWith(underline: false);
+        labelStyle =
+            fontName.contains('symbol') ||
+                    fontName.contains('wingdings') ||
+                    fontName.contains('webdings')
+                ? ls.copyWith(font: mark.font, underline: false)
+                : ls.copyWith(underline: false);
         final suff = _a(_c(l.$2, 'suff'), 'val');
         if (suff == 'space') label = '$label ';
       }
@@ -754,7 +779,7 @@ class DocxRichReader {
     var firstPart = true;
     final fields = <_Field>[];
 
-    void emitBreak() {
+    void emitBreak([bool column = false]) {
       final blank = runs.every(
         (r) => r.text.trim().isEmpty && r.image == null && r.field == null,
       );
@@ -762,7 +787,7 @@ class DocxRichReader {
         pending.add(make([...runs], first: firstPart));
         firstPart = false;
       }
-      pending.add(const RPageBreak());
+      pending.add(RPageBreak(column: column));
       runs.clear();
       pageBreakBefore = false;
     }
@@ -771,8 +796,17 @@ class DocxRichReader {
       for (final e in parent.childElements) {
         switch (e.localName) {
           case 'r':
-            _run(e, part, base, link, runs, floats, inlineBlocks, fields,
-                emitBreak);
+            _run(
+              e,
+              part,
+              base,
+              link,
+              runs,
+              floats,
+              inlineBlocks,
+              fields,
+              emitBreak,
+            );
           case 'hyperlink':
             String? url;
             final id = _a(e, 'id');
@@ -854,9 +888,11 @@ class DocxRichReader {
   int _headingOf(_P p) {
     if (p.outline != null && p.outline! < 9) return p.outline! + 1;
     final id = (p.styleId ?? '').toLowerCase();
-    final name = (_a(_c(_styles[p.styleId], 'name'), 'val') ?? '').toLowerCase();
+    final name =
+        (_a(_c(_styles[p.styleId], 'name'), 'val') ?? '').toLowerCase();
     if (id == 'title' || name == 'title') return 1;
-    final m = RegExp(r'heading ?(\d)').firstMatch(name) ??
+    final m =
+        RegExp(r'heading ?(\d)').firstMatch(name) ??
         RegExp(r'^heading(\d)').firstMatch(id);
     return m == null ? 0 : int.parse(m[1]!);
   }
@@ -870,12 +906,13 @@ class DocxRichReader {
     List<RFloat> floats,
     List<RBlock> inlineBlocks,
     List<_Field> fields,
-    void Function() pageBreak,
+    void Function([bool column]) pageBreak,
   ) {
     final rPr = _c(r, 'rPr');
     final props = _rProps(base, rPr);
     var st = _style(props);
-    final activeLink = link ?? fields.where((f) => f.link != null).lastOrNull?.link;
+    final activeLink =
+        link ?? fields.where((f) => f.link != null).lastOrNull?.link;
     if (activeLink != null) st = st.copyWith(link: activeLink);
     // Inside a field's instruction, or the old result of a page field.
     bool skipping() => fields.any((f) => f.inInstr || f.skipResult);
@@ -931,7 +968,7 @@ class DocxRichReader {
           if (type == 'page') {
             pageBreak();
           } else if (type == 'column') {
-            runs.add(RRun('\n', st));
+            pageBreak(true);
           } else {
             runs.add(RRun('\n', st));
           }
@@ -961,21 +998,25 @@ class DocxRichReader {
               _block(c, 'word/footnotes.xml', blocks, null);
             }
             // Strip the footnote's own reference mark.
-            _footnoteOrder.add((n, [
-              for (final b in blocks)
-                if (b is RPara)
-                  RPara(
-                    [
-                      for (final x in b.runs)
-                        if (!(x.style.vertAlign == 1 && x.text.trim().isEmpty))
-                          x,
-                    ],
-                    align: b.align,
-                    markStyle: b.markStyle,
-                  )
-                else
-                  b,
-            ]));
+            _footnoteOrder.add((
+              n,
+              [
+                for (final b in blocks)
+                  if (b is RPara)
+                    RPara(
+                      [
+                        for (final x in b.runs)
+                          if (!(x.style.vertAlign == 1 &&
+                              x.text.trim().isEmpty))
+                            x,
+                      ],
+                      align: b.align,
+                      markStyle: b.markStyle,
+                    )
+                  else
+                    b,
+              ],
+            ));
           }
         case 'drawing':
           _drawing(e, part, st, runs, floats, inlineBlocks);
@@ -985,12 +1026,14 @@ class DocxRichReader {
         case 'AlternateContent':
           final choice = _c(e, 'Choice');
           final fb = _c(e, 'Fallback');
-          final use = choice != null &&
-                  choice.descendants.whereType<XmlElement>().any(
-                    (x) => x.localName == 'inline' || x.localName == 'anchor',
-                  )
-              ? choice
-              : (fb ?? choice);
+          final use =
+              choice != null &&
+                      choice.descendants.whereType<XmlElement>().any(
+                        (x) =>
+                            x.localName == 'inline' || x.localName == 'anchor',
+                      )
+                  ? choice
+                  : (fb ?? choice);
           if (use != null) {
             for (final c in use.childElements) {
               if (c.localName == 'drawing') {
@@ -1006,9 +1049,11 @@ class DocxRichReader {
 
   // --------------------------------------------------------- pictures
   RImage? _blipImage(XmlElement holder, String part, double w, double h) {
-    final blip = holder.descendants.whereType<XmlElement>().where(
-      (x) => x.localName == 'blip',
-    ).firstOrNull;
+    final blip =
+        holder.descendants
+            .whereType<XmlElement>()
+            .where((x) => x.localName == 'blip')
+            .firstOrNull;
     final chart = holder.descendants.whereType<XmlElement>().any(
       (x) => x.localName == 'chart',
     );
@@ -1057,18 +1102,24 @@ class DocxRichReader {
       final ph = _c(e, 'positionH'), pv = _c(e, 'positionV');
       final relH = _a(ph, 'relativeFrom') ?? 'column';
       final relV = _a(pv, 'relativeFrom') ?? 'paragraph';
-      final offH = (double.tryParse(_c(ph, 'posOffset')?.innerText ?? '') ?? 0) / _emu;
-      final offV = (double.tryParse(_c(pv, 'posOffset')?.innerText ?? '') ?? 0) / _emu;
+      final offH =
+          (double.tryParse(_c(ph, 'posOffset')?.innerText ?? '') ?? 0) / _emu;
+      final offV =
+          (double.tryParse(_c(pv, 'posOffset')?.innerText ?? '') ?? 0) / _emu;
       final alignH = _c(ph, 'align')?.innerText;
       final alignV = _c(pv, 'align')?.innerText;
       final im = _blipImage(e, part, w, h);
       // Text box / shape.
-      final wsp = e.descendants.whereType<XmlElement>().where(
-        (x) => x.localName == 'wsp',
-      ).firstOrNull;
-      final txbx = wsp?.descendants.whereType<XmlElement>().where(
-        (x) => x.localName == 'txbxContent',
-      ).firstOrNull;
+      final wsp =
+          e.descendants
+              .whereType<XmlElement>()
+              .where((x) => x.localName == 'wsp')
+              .firstOrNull;
+      final txbx =
+          wsp?.descendants
+              .whereType<XmlElement>()
+              .where((x) => x.localName == 'txbxContent')
+              .firstOrNull;
       final text = <RBlock>[];
       for (final c in txbx?.childElements ?? const <XmlElement>[]) {
         _block(c, part, text, null);
@@ -1082,10 +1133,7 @@ class DocxRichReader {
         if (ln != null && _c(ln, 'noFill') == null) {
           final lc = _dmlColor(_c(ln, 'solidFill'));
           if (lc != null) {
-            line = RBorder(
-              width: (_num(ln, 'w') ?? 9525) / _emu,
-              color: lc,
-            );
+            line = RBorder(width: (_num(ln, 'w') ?? 9525) / _emu, color: lc);
           }
         }
       }
@@ -1093,7 +1141,9 @@ class DocxRichReader {
       if (im == null && text.isEmpty && fill == null && line == null) continue;
       String rx(String r) => switch (r) {
         'page' => 'page',
-        'margin' || 'leftMargin' || 'insideMargin' => r == 'margin' ? 'margin' : 'page',
+        'margin' ||
+        'leftMargin' ||
+        'insideMargin' => r == 'margin' ? 'margin' : 'page',
         _ => 'column',
       };
       String ry(String r) => switch (r) {
@@ -1108,12 +1158,16 @@ class DocxRichReader {
         inlineBlocks.add(
           RPara(
             [RRun('', st, image: im)],
-            align: alignH == 'center'
-                ? 'center'
-                : alignH == 'right'
-                ? 'right'
-                : 'left',
-            indentLeft: alignH == null && rx(relH) == 'column' ? offH.clamp(0, 2000) : 0,
+            align:
+                alignH == 'center'
+                    ? 'center'
+                    : alignH == 'right'
+                    ? 'right'
+                    : 'left',
+            indentLeft:
+                alignH == null && rx(relH) == 'column'
+                    ? offH.clamp(0, 2000)
+                    : 0,
             spaceAfter: 4,
           ),
         );
@@ -1156,14 +1210,16 @@ class DocxRichReader {
         var base = _theme[key];
         if (base == null) return null;
         for (final m in c.childElements) {
-          final f = (int.tryParse(m.getAttribute('val') ?? '') ?? 100000) / 100000;
+          final f =
+              (int.tryParse(m.getAttribute('val') ?? '') ?? 100000) / 100000;
           int ch(int x) => switch (m.localName) {
             'lumMod' || 'shade' => (x * f).round(),
             'lumOff' => (x + 255 * f).round(),
             'tint' => (x + (255 - x) * (1 - f)).round(),
             _ => x,
           }.clamp(0, 255);
-          base = (ch((base! >> 16) & 0xFF) << 16) |
+          base =
+              (ch((base! >> 16) & 0xFF) << 16) |
               (ch((base >> 8) & 0xFF) << 8) |
               ch(base & 0xFF);
         }
@@ -1180,9 +1236,11 @@ class DocxRichReader {
     List<RRun> runs,
     List<RFloat> floats,
   ) {
-    final data = e.descendants.whereType<XmlElement>().where(
-      (x) => x.localName == 'imagedata',
-    ).firstOrNull;
+    final data =
+        e.descendants
+            .whereType<XmlElement>()
+            .where((x) => x.localName == 'imagedata')
+            .firstOrNull;
     if (data == null) return;
     final id = _a(data, 'id') ?? _a(data, 'pict');
     final target = id == null ? null : _rels(part)[id];
@@ -1266,7 +1324,10 @@ class DocxRichReader {
     final wv = _num(tblW, 'w');
     if (wType == 'pct' && wv != null) {
       final raw = _a(tblW, 'w') ?? '';
-      widthPct = raw.endsWith('%') ? (double.tryParse(raw.replaceAll('%', '')) ?? 100) / 100 : wv / 5000;
+      widthPct =
+          raw.endsWith('%')
+              ? (double.tryParse(raw.replaceAll('%', '')) ?? 100) / 100
+              : wv / 5000;
     } else if (wType == 'dxa' && wv != null && wv > 0) {
       width = wv / 20;
     }
@@ -1316,9 +1377,12 @@ class DocxRichReader {
         }
         // Which conditional formats apply (later ones win).
         final kinds = <String>[
-          if (!noHBand && bodyIndex >= 0 && !(lastRow && ri == rowsX.length - 1))
+          if (!noHBand &&
+              bodyIndex >= 0 &&
+              !(lastRow && ri == rowsX.length - 1))
             bodyIndex.isEven ? 'band1Horz' : 'band2Horz',
-          if (!noVBand) (col - (firstCol ? 1 : 0)).isEven ? 'band1Vert' : 'band2Vert',
+          if (!noVBand)
+            (col - (firstCol ? 1 : 0)).isEven ? 'band1Vert' : 'band2Vert',
           if (firstCol && col == 0) 'firstCol',
           if (lastCol && ci == tcs.length - 1) 'lastCol',
           if (lastRow && ri == rowsX.length - 1) 'lastRow',
@@ -1390,7 +1454,10 @@ class DocxRichReader {
     return RTable(
       grid,
       rows,
-      align: jc == 'center' ? 'center' : (jc == 'right' || jc == 'end' ? 'right' : 'left'),
+      align:
+          jc == 'center'
+              ? 'center'
+              : (jc == 'right' || jc == 'end' ? 'right' : 'left'),
       indent: ind,
       borders: tableBorders,
       widthPct: widthPct,
@@ -1430,8 +1497,10 @@ class DocxRichReader {
         width: sz.clamp(0.25, 6.0),
         color: _color(s, val: 'color') ?? 0x000000,
         style: switch (v) {
-          'double' || 'triple' || 'thinThickSmallGap' || 'thickThinSmallGap' =>
-            'double',
+          'double' ||
+          'triple' ||
+          'thinThickSmallGap' ||
+          'thickThinSmallGap' => 'double',
           'dashed' || 'dashSmallGap' || 'dotDash' || 'dotDotDash' => 'dashed',
           'dotted' => 'dotted',
           _ => 'single',
@@ -1483,7 +1552,8 @@ class _P {
     final ind = DocxRichReader._c(pPr, 'ind');
     if (ind != null) {
       double? tw(String a, [String? b]) {
-        final v = DocxRichReader._num(ind, a) ??
+        final v =
+            DocxRichReader._num(ind, a) ??
             (b == null ? null : DocxRichReader._num(ind, b));
         return v == null ? null : v / 20;
       }
@@ -1533,8 +1603,12 @@ class _P {
       align = switch (jc) {
         'center' => 'center',
         'right' || 'end' => 'right',
-        'both' || 'distribute' || 'lowKashida' || 'mediumKashida' ||
-        'highKashida' || 'thaiDistribute' => 'both',
+        'both' ||
+        'distribute' ||
+        'lowKashida' ||
+        'mediumKashida' ||
+        'highKashida' ||
+        'thaiDistribute' => 'both',
         _ => 'left',
       };
     }
@@ -1555,12 +1629,16 @@ class _P {
       final l = DocxRichReader._num(sp, 'line');
       if (l != null) {
         final rule = DocxRichReader._a(sp, 'lineRule') ?? 'auto';
-        lineRule = rule == 'exact' ? 'exact' : (rule == 'atLeast' ? 'atLeast' : 'auto');
+        lineRule =
+            rule == 'exact'
+                ? 'exact'
+                : (rule == 'atLeast' ? 'atLeast' : 'auto');
         line = lineRule == 'auto' ? l / 240 : l / 20;
       }
     }
     keepNext = DocxRichReader._on(pPr, 'keepNext') ?? keepNext;
-    pageBreakBefore = DocxRichReader._on(pPr, 'pageBreakBefore') ?? pageBreakBefore;
+    pageBreakBefore =
+        DocxRichReader._on(pPr, 'pageBreakBefore') ?? pageBreakBefore;
     bidi = DocxRichReader._on(pPr, 'bidi') ?? bidi;
     contextual = DocxRichReader._on(pPr, 'contextualSpacing') ?? contextual;
     final ol = DocxRichReader._a(DocxRichReader._c(pPr, 'outlineLvl'), 'val');
@@ -1597,22 +1675,23 @@ class _R {
   int vert = 0;
   double? spacing;
 
-  _R copy() => _R()
-    ..ascii = ascii
-    ..asciiTheme = asciiTheme
-    ..size = size
-    ..bold = bold
-    ..italic = italic
-    ..strike = strike
-    ..dstrike = dstrike
-    ..caps = caps
-    ..smallCaps = smallCaps
-    ..hidden = hidden
-    ..underline = underline
-    ..color = color
-    ..highlight = highlight
-    ..vert = vert
-    ..spacing = spacing;
+  _R copy() =>
+      _R()
+        ..ascii = ascii
+        ..asciiTheme = asciiTheme
+        ..size = size
+        ..bold = bold
+        ..italic = italic
+        ..strike = strike
+        ..dstrike = dstrike
+        ..caps = caps
+        ..smallCaps = smallCaps
+        ..hidden = hidden
+        ..underline = underline
+        ..color = color
+        ..highlight = highlight
+        ..vert = vert
+        ..spacing = spacing;
 
   static const _hl = {
     'yellow': 0xFFFF00,
@@ -1638,7 +1717,8 @@ class _R {
     final f = DocxRichReader._c(rPr, 'rFonts');
     if (f != null) {
       final a = DocxRichReader._a(f, 'ascii') ?? DocxRichReader._a(f, 'hAnsi');
-      final at = DocxRichReader._a(f, 'asciiTheme') ??
+      final at =
+          DocxRichReader._a(f, 'asciiTheme') ??
           DocxRichReader._a(f, 'hAnsiTheme');
       if (a != null) {
         ascii = a;

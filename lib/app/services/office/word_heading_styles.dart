@@ -75,14 +75,24 @@ class WordHeadingStyles {
       '<w:spacing w:before="${tw(look.before.clamp(0, 1584))}" '
       'w:after="${tw(look.after.clamp(0, 1584))}"$line/>',
     );
-    b.write('<w:outlineLvl w:val="${(level - 1).clamp(0, 8)}"/></w:pPr><w:rPr>');
+    b.write(
+      '<w:outlineLvl w:val="${(level - 1).clamp(0, 8)}"/></w:pPr><w:rPr>',
+    );
     if (look.font != null && look.font!.isNotEmpty) {
       final f = esc(look.font!);
-      b.write('<w:rFonts w:ascii="$f" w:hAnsi="$f" w:cs="$f" w:eastAsia="$f"/>');
+      b.write(
+        '<w:rFonts w:ascii="$f" w:hAnsi="$f" w:cs="$f" w:eastAsia="$f"/>',
+      );
     }
-    b.write(look.bold ? '<w:b/><w:bCs/>' : '<w:b w:val="0"/><w:bCs w:val="0"/>');
-    b.write(look.italic ? '<w:i/><w:iCs/>' : '<w:i w:val="0"/><w:iCs w:val="0"/>');
-    b.write('<w:color w:val="${look.color == null ? 'auto' : hex(look.color!)}"/>');
+    b.write(
+      look.bold ? '<w:b/><w:bCs/>' : '<w:b w:val="0"/><w:bCs w:val="0"/>',
+    );
+    b.write(
+      look.italic ? '<w:i/><w:iCs/>' : '<w:i w:val="0"/><w:iCs w:val="0"/>',
+    );
+    b.write(
+      '<w:color w:val="${look.color == null ? 'auto' : hex(look.color!)}"/>',
+    );
     final hp = (look.size * 2).round().clamp(2, 3276);
     b.write('<w:sz w:val="$hp"/><w:szCs w:val="$hp"/></w:rPr></w:style>');
     return b.toString();
@@ -117,7 +127,9 @@ class WordHeadingStyles {
   /// (monospace) or swiss (sans serif).
   static String familyOf(String font) {
     final n = font.toLowerCase();
-    if (RegExp(r'courier|consolas|mono|lucida console|menlo|monaco|fixed').hasMatch(n)) {
+    if (RegExp(
+      r'courier|consolas|mono|lucida console|menlo|monaco|fixed',
+    ).hasMatch(n)) {
       return 'modern';
     }
     if (RegExp(r'sans|gothic|grotesk').hasMatch(n)) return 'swiss';

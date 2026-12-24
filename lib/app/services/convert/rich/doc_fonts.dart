@@ -181,13 +181,14 @@ class PdfFontBook {
   static bool _latin1(int cp) =>
       (cp >= 0x20 && cp <= 0x7E) || (cp >= 0xA0 && cp <= 0xFF) || cp == 9;
 
-  static String _style(bool b, bool i) => b && i
-      ? 'bi'
-      : b
-      ? 'b'
-      : i
-      ? 'i'
-      : 'r';
+  static String _style(bool b, bool i) =>
+      b && i
+          ? 'bi'
+          : b
+          ? 'b'
+          : i
+          ? 'i'
+          : 'r';
 
   /// Font keys to try, best first ('std:helvetica-b' … or kit keys).
   List<String> chain(String? family, bool bold, bool italic) {

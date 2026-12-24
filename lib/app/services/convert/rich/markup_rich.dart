@@ -36,10 +36,9 @@ class MarkupRich {
     marginLeft: 60,
     marginRight: 60,
     footer: [
-      const RPara(
-        [RRun('1', RStyle(size: 9, color: 0x808080), field: RField.page)],
-        align: 'center',
-      ),
+      const RPara([
+        RRun('1', RStyle(size: 9, color: 0x808080), field: RField.page),
+      ], align: 'center'),
     ],
     footerDistance: 28,
     blocks: blocks,
@@ -48,11 +47,14 @@ class MarkupRich {
   // -------------------------------------------------------------- plain
   static RDoc plain(String text, {String title = '', RStyle style = body}) {
     final blocks = <RBlock>[];
-    for (final para
-        in text.replaceAll('\r\n', '\n').split(RegExp(r'\n[ \t]*\n'))) {
+    for (final para in text
+        .replaceAll('\r\n', '\n')
+        .split(RegExp(r'\n[ \t]*\n'))) {
       final t = para.trimRight();
       if (t.trim().isEmpty) continue;
-      blocks.add(RPara([RRun(t, style)], spaceAfter: 8, line: 1.08, markStyle: style));
+      blocks.add(
+        RPara([RRun(t, style)], spaceAfter: 8, line: 1.08, markStyle: style),
+      );
     }
     if (blocks.isEmpty) blocks.add(RPara(const [], markStyle: style));
     return RDoc([page(blocks)], title: title);
@@ -68,7 +70,11 @@ class MarkupRich {
     }
     final blocks = <RBlock>[
       for (final l in t.replaceAll('\r\n', '\n').split('\n'))
-        RPara([RRun(l.replaceAll('\t', '    '), mono)], markStyle: mono, line: 1.0),
+        RPara(
+          [RRun(l.replaceAll('\t', '    '), mono)],
+          markStyle: mono,
+          line: 1.0,
+        ),
     ];
     return RDoc([page(blocks)], title: title);
   }
@@ -88,7 +94,14 @@ class MarkupRich {
           .replaceAll(RegExp(r'( {2,}|\\)\n'), '\u2028')
           .replaceAll('\n', ' ')
           .replaceAll('\u2028', '\n');
-      blocks.add(RPara(_inline(joined, body), spaceAfter: 8, line: 1.08, markStyle: body));
+      blocks.add(
+        RPara(
+          _inline(joined, body),
+          spaceAfter: 8,
+          line: 1.08,
+          markStyle: body,
+        ),
+      );
     }
 
     final counters = <int, int>{};
@@ -142,9 +155,12 @@ class MarkupRich {
             spaceBefore: level <= 2 ? 14 : 10,
             spaceAfter: 6,
             keepNext: true,
-            borders: level == 1
-                ? const RBorders(bottom: RBorder(width: 0.75, color: 0x8EAADB, space: 2))
-                : RBorders.none,
+            borders:
+                level == 1
+                    ? const RBorders(
+                      bottom: RBorder(width: 0.75, color: 0x8EAADB, space: 2),
+                    )
+                    : RBorders.none,
             markStyle: st,
           ),
         );
@@ -158,26 +174,39 @@ class MarkupRich {
         final level = trimmed.startsWith('=') ? 1 : 2;
         final text = para.removeLast();
         final st = heading(level);
-        blocks.add(RPara(_inline(text, st), heading: level, spaceBefore: 14, spaceAfter: 6, keepNext: true, markStyle: st));
+        blocks.add(
+          RPara(
+            _inline(text, st),
+            heading: level,
+            spaceBefore: 14,
+            spaceAfter: 6,
+            keepNext: true,
+            markStyle: st,
+          ),
+        );
         i++;
         continue;
       }
       // Horizontal rule.
       if (RegExp(r'^\s{0,3}([-*_])(\s*\1){2,}\s*$').hasMatch(line)) {
         flushPara();
-        blocks.add(const RPara(
-          [],
-          borders: RBorders(bottom: RBorder(width: 0.75, color: 0xA0A0A0)),
-          spaceAfter: 8,
-          markStyle: RStyle(size: 4),
-        ));
+        blocks.add(
+          const RPara(
+            [],
+            borders: RBorders(bottom: RBorder(width: 0.75, color: 0xA0A0A0)),
+            spaceAfter: 8,
+            markStyle: RStyle(size: 4),
+          ),
+        );
         i++;
         continue;
       }
       // Table.
       if (line.contains('|') &&
           i + 1 < lines.length &&
-          RegExp(r'^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$').hasMatch(lines[i + 1])) {
+          RegExp(
+            r'^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$',
+          ).hasMatch(lines[i + 1])) {
         flushPara();
         List<String> cells(String l) {
           var s = l.trim();
@@ -186,14 +215,17 @@ class MarkupRich {
           return s.split(RegExp(r'(?<!\\)\|')).map((c) => c.trim()).toList();
         }
 
-        final aligns = cells(lines[i + 1]).map((c) {
-          if (c.startsWith(':') && c.endsWith(':')) return 'center';
-          if (c.endsWith(':')) return 'right';
-          return 'left';
-        }).toList();
+        final aligns =
+            cells(lines[i + 1]).map((c) {
+              if (c.startsWith(':') && c.endsWith(':')) return 'center';
+              if (c.endsWith(':')) return 'right';
+              return 'left';
+            }).toList();
         final rows = <List<String>>[cells(line)];
         i += 2;
-        while (i < lines.length && lines[i].contains('|') && lines[i].trim().isNotEmpty) {
+        while (i < lines.length &&
+            lines[i].contains('|') &&
+            lines[i].trim().isNotEmpty) {
           rows.add(cells(lines[i]));
           i++;
         }
@@ -260,12 +292,19 @@ class MarkupRich {
           quote.add(m[1]!);
           i++;
         }
-        const qs = RStyle(font: 'Calibri', size: 11, italic: true, color: 0x595959);
+        const qs = RStyle(
+          font: 'Calibri',
+          size: 11,
+          italic: true,
+          color: 0x595959,
+        );
         blocks.add(
           RPara(
             _inline(quote.join(' '), qs),
             indentLeft: 18,
-            borders: const RBorders(left: RBorder(width: 2.5, color: 0xBFBFBF, space: 8)),
+            borders: const RBorders(
+              left: RBorder(width: 2.5, color: 0xBFBFBF, space: 8),
+            ),
             spaceAfter: 8,
             markStyle: qs,
           ),
@@ -280,34 +319,35 @@ class MarkupRich {
     return RDoc([page(blocks)], title: title);
   }
 
-  static RTable _table(List<List<String>> rows, List<String> aligns, {bool header = false}) {
+  static RTable _table(
+    List<List<String>> rows,
+    List<String> aligns, {
+    bool header = false,
+  }) {
     final cols = rows.fold<int>(0, (m, r) => r.length > m ? r.length : m);
     const border = RBorder(width: 0.5, color: 0xA6A6A6);
     return RTable(
       const [],
       [
         for (var r = 0; r < rows.length; r++)
-          RRow(
-            [
-              for (var c = 0; c < cols; c++)
-                RCell(
-                  [
-                    RPara(
-                      _inline(
-                        c < rows[r].length ? rows[r][c] : '',
-                        header && r == 0 ? body.copyWith(bold: true) : body,
-                      ),
-                      align: c < aligns.length ? aligns[c] : 'left',
-                      markStyle: body,
+          RRow([
+            for (var c = 0; c < cols; c++)
+              RCell(
+                [
+                  RPara(
+                    _inline(
+                      c < rows[r].length ? rows[r][c] : '',
+                      header && r == 0 ? body.copyWith(bold: true) : body,
                     ),
-                  ],
-                  fill: header && r == 0 ? 0xF2F2F2 : null,
-                  padTop: 2,
-                  padBottom: 2,
-                ),
-            ],
-            header: header && r == 0,
-          ),
+                    align: c < aligns.length ? aligns[c] : 'left',
+                    markStyle: body,
+                  ),
+                ],
+                fill: header && r == 0 ? 0xF2F2F2 : null,
+                padTop: 2,
+                padBottom: 2,
+              ),
+          ], header: header && r == 0),
       ],
       borders: const RBorders(
         top: border,
@@ -330,7 +370,8 @@ class MarkupRich {
     );
     var pos = 0;
     for (final m in re.allMatches(text)) {
-      if (m.start > pos) out.add(RRun(_unescape(text.substring(pos, m.start)), base));
+      if (m.start > pos)
+        out.add(RRun(_unescape(text.substring(pos, m.start)), base));
       if (m[2] != null) {
         out.addAll(_inline(m[2]!, base.copyWith(bold: true, italic: true)));
       } else if (m[4] != null) {
@@ -340,13 +381,31 @@ class MarkupRich {
       } else if (m[7] != null) {
         out.addAll(_inline(m[7]!, base.copyWith(strike: true)));
       } else if (m[8] != null) {
-        out.add(RRun(m[8]!, mono.copyWith(size: base.size * 0.9, highlight: 0xF0F0F0)));
+        out.add(
+          RRun(
+            m[8]!,
+            mono.copyWith(size: base.size * 0.9, highlight: 0xF0F0F0),
+          ),
+        );
       } else if (m[9] != null) {
-        if (m[9]!.isNotEmpty) out.add(RRun('[${m[9]}]', base.copyWith(italic: true, color: 0x808080)));
+        if (m[9]!.isNotEmpty)
+          out.add(
+            RRun('[${m[9]}]', base.copyWith(italic: true, color: 0x808080)),
+          );
       } else if (m[10] != null) {
-        out.addAll(_inline(m[10]!, base.copyWith(underline: true, color: 0x0563C1, link: m[11])));
+        out.addAll(
+          _inline(
+            m[10]!,
+            base.copyWith(underline: true, color: 0x0563C1, link: m[11]),
+          ),
+        );
       } else if (m[12] != null) {
-        out.add(RRun(m[12]!, base.copyWith(underline: true, color: 0x0563C1, link: m[12])));
+        out.add(
+          RRun(
+            m[12]!,
+            base.copyWith(underline: true, color: 0x0563C1, link: m[12]),
+          ),
+        );
       }
       pos = m.end;
     }
@@ -366,7 +425,10 @@ class MarkupRich {
     final doc = html.parse(src);
     final blocks = HtmlRich(resource).convert(doc.body ?? doc.documentElement!);
     if (blocks.isEmpty) blocks.add(const RPara([], markStyle: body));
-    final t = title.isNotEmpty ? title : (doc.querySelector('title')?.text.trim() ?? '');
+    final t =
+        title.isNotEmpty
+            ? title
+            : (doc.querySelector('title')?.text.trim() ?? '');
     return RDoc([page(blocks)], title: t);
   }
 
@@ -377,43 +439,70 @@ class MarkupRich {
     var bookTitle = title;
     try {
       final container = XmlDocument.parse(
-        utf8.decode(arc.findFile('META-INF/container.xml')!.content as List<int>),
+        utf8.decode(
+          arc.findFile('META-INF/container.xml')!.content as List<int>,
+        ),
       );
-      final opfPath = container
-          .findAllElements('rootfile', namespaceUri: '*')
-          .first
-          .getAttribute('full-path')!;
-      final base = opfPath.contains('/') ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : '';
-      final opf = XmlDocument.parse(utf8.decode(arc.findFile(opfPath)!.content as List<int>));
+      final opfPath =
+          container
+              .findAllElements('rootfile', namespaceUri: '*')
+              .first
+              .getAttribute('full-path')!;
+      final base =
+          opfPath.contains('/')
+              ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1)
+              : '';
+      final opf = XmlDocument.parse(
+        utf8.decode(arc.findFile(opfPath)!.content as List<int>),
+      );
       final manifest = {
         for (final i in opf.findAllElements('item', namespaceUri: '*'))
           i.getAttribute('id'): i.getAttribute('href'),
       };
-      order = opf
-          .findAllElements('itemref', namespaceUri: '*')
-          .map((r) => manifest[r.getAttribute('idref')])
-          .whereType<String>()
-          .map((h) => Uri.decodeFull('$base$h'))
-          .toList();
-      final t = opf.findAllElements('title', namespaceUri: '*').firstOrNull?.innerText.trim();
+      order =
+          opf
+              .findAllElements('itemref', namespaceUri: '*')
+              .map((r) => manifest[r.getAttribute('idref')])
+              .whereType<String>()
+              .map((h) => Uri.decodeFull('$base$h'))
+              .toList();
+      final t =
+          opf
+              .findAllElements('title', namespaceUri: '*')
+              .firstOrNull
+              ?.innerText
+              .trim();
       if (bookTitle.isEmpty && t != null) bookTitle = t;
     } catch (_) {
-      order = arc.files.where((f) => f.name.endsWith('html')).map((f) => f.name).toList()..sort();
+      order =
+          arc.files
+              .where((f) => f.name.endsWith('html'))
+              .map((f) => f.name)
+              .toList()
+            ..sort();
     }
     final blocks = <RBlock>[];
     for (final name in order) {
       final f = arc.findFile(name);
       if (f == null) continue;
-      final dir = name.contains('/') ? name.substring(0, name.lastIndexOf('/')) : '';
+      final dir =
+          name.contains('/') ? name.substring(0, name.lastIndexOf('/')) : '';
       Uint8List? res(String src) {
         final path = _resolve(dir, Uri.decodeFull(src.split('#').first));
         final r = arc.findFile(path);
         return r == null ? null : Uint8List.fromList(r.content as List<int>);
       }
 
-      final d = html.parse(utf8.decode(f.content as List<int>, allowMalformed: true));
+      final d = html.parse(
+        utf8.decode(f.content as List<int>, allowMalformed: true),
+      );
       final chapter = HtmlRich(res).convert(d.body ?? d.documentElement!);
-      if (chapter.every((b) => b is RPara && b.text.trim().isEmpty && b.runs.every((r) => r.image == null))) {
+      if (chapter.every(
+        (b) =>
+            b is RPara &&
+            b.text.trim().isEmpty &&
+            b.runs.every((r) => r.image == null),
+      )) {
         continue;
       }
       if (blocks.isNotEmpty) blocks.add(const RPageBreak());
@@ -467,12 +556,29 @@ class HtmlRich {
     if (v == null) return null;
     final s = v.trim().toLowerCase();
     const named = {
-      'black': 0x000000, 'white': 0xFFFFFF, 'red': 0xFF0000, 'green': 0x008000,
-      'blue': 0x0000FF, 'yellow': 0xFFFF00, 'gray': 0x808080, 'grey': 0x808080,
-      'silver': 0xC0C0C0, 'maroon': 0x800000, 'navy': 0x000080, 'purple': 0x800080,
-      'teal': 0x008080, 'olive': 0x808000, 'orange': 0xFFA500, 'lime': 0x00FF00,
-      'aqua': 0x00FFFF, 'fuchsia': 0xFF00FF, 'darkblue': 0x00008B, 'darkred': 0x8B0000,
-      'darkgreen': 0x006400, 'lightgray': 0xD3D3D3, 'lightgrey': 0xD3D3D3,
+      'black': 0x000000,
+      'white': 0xFFFFFF,
+      'red': 0xFF0000,
+      'green': 0x008000,
+      'blue': 0x0000FF,
+      'yellow': 0xFFFF00,
+      'gray': 0x808080,
+      'grey': 0x808080,
+      'silver': 0xC0C0C0,
+      'maroon': 0x800000,
+      'navy': 0x000080,
+      'purple': 0x800080,
+      'teal': 0x008080,
+      'olive': 0x808000,
+      'orange': 0xFFA500,
+      'lime': 0x00FF00,
+      'aqua': 0x00FFFF,
+      'fuchsia': 0xFF00FF,
+      'darkblue': 0x00008B,
+      'darkred': 0x8B0000,
+      'darkgreen': 0x006400,
+      'lightgray': 0xD3D3D3,
+      'lightgrey': 0xD3D3D3,
     };
     if (named.containsKey(s)) return named[s];
     final hex = RegExp(r'^#([0-9a-f]{3}|[0-9a-f]{6})$').firstMatch(s);
@@ -502,7 +608,9 @@ class HtmlRich {
 
   static double? _len(String? v, double base) {
     if (v == null) return null;
-    final m = RegExp(r'^(-?[\d.]+)\s*(px|pt|em|rem|%|cm|mm|in)?').firstMatch(v.trim());
+    final m = RegExp(
+      r'^(-?[\d.]+)\s*(px|pt|em|rem|%|cm|mm|in)?',
+    ).firstMatch(v.trim());
     if (m == null) return null;
     final n = double.tryParse(m[1]!) ?? 0;
     return switch (m[2]) {
@@ -551,7 +659,13 @@ class HtmlRich {
         if (face != null) st = st.copyWith(font: face.split(',').first.trim());
         final size = int.tryParse(e.attributes['size'] ?? '');
         if (size != null) {
-          st = st.copyWith(size: const <double>[7.5, 10, 12, 13.5, 18, 24, 36][(size - 1).clamp(0, 6)]);
+          st = st.copyWith(
+            size:
+                const <double>[7.5, 10, 12, 13.5, 18, 24, 36][(size - 1).clamp(
+                  0,
+                  6,
+                )],
+          );
         }
     }
     final css = _css(e);
@@ -564,14 +678,22 @@ class HtmlRich {
     if (fs != null && fs > 2) st = st.copyWith(size: fs);
     final ff = css['font-family'];
     if (ff != null) {
-      st = st.copyWith(font: ff.split(',').first.replaceAll(RegExp('["\']'), '').trim());
+      st = st.copyWith(
+        font: ff.split(',').first.replaceAll(RegExp('["\']'), '').trim(),
+      );
     }
     final fw = css['font-weight'];
     if (fw != null) {
-      st = st.copyWith(bold: fw == 'bold' || fw == 'bolder' || (int.tryParse(fw) ?? 400) >= 600);
+      st = st.copyWith(
+        bold:
+            fw == 'bold' || fw == 'bolder' || (int.tryParse(fw) ?? 400) >= 600,
+      );
     }
     final fst = css['font-style'];
-    if (fst != null) st = st.copyWith(italic: fst.contains('italic') || fst.contains('oblique'));
+    if (fst != null)
+      st = st.copyWith(
+        italic: fst.contains('italic') || fst.contains('oblique'),
+      );
     final td = css['text-decoration'] ?? css['text-decoration-line'];
     if (td != null) {
       if (td.contains('underline')) st = st.copyWith(underline: true);
@@ -582,8 +704,21 @@ class HtmlRich {
 
   static bool _isBlock(dom.Element e) =>
       _blockTags.contains(e.localName) ||
-      const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'table', 'pre', 'blockquote', 'hr'}
-          .contains(e.localName);
+      const {
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'ul',
+        'ol',
+        'li',
+        'table',
+        'pre',
+        'blockquote',
+        'hr',
+      }.contains(e.localName);
 
   void _blocks(dom.Node node, List<RBlock> out, RStyle style, _Ctx ctx) {
     final inline = <RRun>[];
@@ -591,21 +726,27 @@ class HtmlRich {
     void flush() {
       if (inline.isEmpty) return;
       // Trim leading / trailing white space of the paragraph.
-      while (inline.isNotEmpty && inline.first.image == null && inline.first.text.trim().isEmpty) {
+      while (inline.isNotEmpty &&
+          inline.first.image == null &&
+          inline.first.text.trim().isEmpty) {
         inline.removeAt(0);
       }
-      while (inline.isNotEmpty && inline.last.image == null && inline.last.text.trim().isEmpty) {
+      while (inline.isNotEmpty &&
+          inline.last.image == null &&
+          inline.last.text.trim().isEmpty) {
         inline.removeLast();
       }
       if (inline.isNotEmpty) {
-        out.add(RPara(
-          [...inline],
-          align: align,
-          indentLeft: ctx.indent,
-          spaceAfter: ctx.tight ? 2 : 8,
-          line: 1.08,
-          markStyle: style,
-        ));
+        out.add(
+          RPara(
+            [...inline],
+            align: align,
+            indentLeft: ctx.indent,
+            spaceAfter: ctx.tight ? 2 : 8,
+            line: 1.08,
+            markStyle: style,
+          ),
+        );
       }
       inline.clear();
     }
@@ -622,11 +763,22 @@ class HtmlRich {
       if (n is! dom.Element) continue;
       final e = n;
       final tag = e.localName ?? '';
-      if (const {'script', 'style', 'head', 'title', 'meta', 'link', 'noscript', 'template', 'svg'}.contains(tag)) {
+      if (const {
+        'script',
+        'style',
+        'head',
+        'title',
+        'meta',
+        'link',
+        'noscript',
+        'template',
+        'svg',
+      }.contains(tag)) {
         continue;
       }
       final css = _css(e);
-      final ownAlign = (css['text-align'] ?? e.attributes['align'])?.toLowerCase();
+      final ownAlign =
+          (css['text-align'] ?? e.attributes['align'])?.toLowerCase();
       final blockAlign = switch (ownAlign) {
         'center' => 'center',
         'right' || 'end' => 'right',
@@ -644,30 +796,45 @@ class HtmlRich {
           inline.add(RRun('', style, image: img));
         } else {
           final alt = e.attributes['alt'];
-          if (alt != null && alt.isNotEmpty) inline.add(RRun('[$alt]', style.copyWith(italic: true, color: 0x808080)));
+          if (alt != null && alt.isNotEmpty)
+            inline.add(
+              RRun('[$alt]', style.copyWith(italic: true, color: 0x808080)),
+            );
         }
         continue;
       }
       if (RegExp(r'^h[1-6]$').hasMatch(tag)) {
         flush();
         final level = int.parse(tag.substring(1));
-        final hs = _styleOf(e, MarkupRich.heading(level).copyWith(color: style.color));
+        final hs = _styleOf(
+          e,
+          MarkupRich.heading(level).copyWith(color: style.color),
+        );
         final runs = <RRun>[];
         _inlineRuns(e, runs, MarkupRich.heading(level));
-        out.add(RPara(
-          _trim(runs),
-          heading: level,
-          align: blockAlign ?? align,
-          spaceBefore: level <= 2 ? 14 : 10,
-          spaceAfter: 6,
-          keepNext: true,
-          markStyle: hs,
-        ));
+        out.add(
+          RPara(
+            _trim(runs),
+            heading: level,
+            align: blockAlign ?? align,
+            spaceBefore: level <= 2 ? 14 : 10,
+            spaceAfter: 6,
+            keepNext: true,
+            markStyle: hs,
+          ),
+        );
         continue;
       }
       if (tag == 'hr') {
         flush();
-        out.add(const RPara([], borders: RBorders(bottom: RBorder(width: 0.75, color: 0xA0A0A0)), spaceAfter: 8, markStyle: RStyle(size: 4)));
+        out.add(
+          const RPara(
+            [],
+            borders: RBorders(bottom: RBorder(width: 0.75, color: 0xA0A0A0)),
+            spaceAfter: 8,
+            markStyle: RStyle(size: 4),
+          ),
+        );
         continue;
       }
       if (tag == 'pre') {
@@ -675,7 +842,15 @@ class HtmlRich {
         final text = e.text;
         final ps = MarkupRich.mono;
         for (final l in text.replaceAll('\r\n', '\n').split('\n')) {
-          out.add(RPara([RRun(l.replaceAll('\t', '    '), ps)], shading: 0xF3F3F3, indentLeft: ctx.indent + 6, line: 1.0, markStyle: ps));
+          out.add(
+            RPara(
+              [RRun(l.replaceAll('\t', '    '), ps)],
+              shading: 0xF3F3F3,
+              indentLeft: ctx.indent + 6,
+              line: 1.0,
+              markStyle: ps,
+            ),
+          );
         }
         out.add(const RPara([], spaceAfter: 4, markStyle: RStyle(size: 4)));
         continue;
@@ -688,41 +863,56 @@ class HtmlRich {
           final runs = <RRun>[];
           final nested = <dom.Element>[];
           for (final c in li.nodes) {
-            if (c is dom.Element && (c.localName == 'ul' || c.localName == 'ol')) {
+            if (c is dom.Element &&
+                (c.localName == 'ul' || c.localName == 'ol')) {
               nested.add(c);
-            } else if (c is dom.Element && (c.localName == 'p' || c.localName == 'div')) {
+            } else if (c is dom.Element &&
+                (c.localName == 'p' || c.localName == 'div')) {
               if (runs.isNotEmpty) runs.add(RRun(' ', style));
               _inlineRuns(c, runs, style);
             } else if (c is dom.Element) {
               _inlineRuns(c, runs, _styleOf(c, style), self: true);
             } else if (c is dom.Text) {
               final t = c.text.replaceAll(RegExp(r'\s+'), ' ');
-              if (t.trim().isNotEmpty || runs.isNotEmpty) runs.add(RRun(t, style));
+              if (t.trim().isNotEmpty || runs.isNotEmpty)
+                runs.add(RRun(t, style));
             }
           }
-          final label = tag == 'ol'
-              ? switch (type) {
-                  'a' => '${String.fromCharCode(96 + n)}.',
-                  'A' => '${String.fromCharCode(64 + n)}.',
-                  'i' => '${_roman(n).toLowerCase()}.',
-                  'I' => '${_roman(n)}.',
-                  _ => '$n.',
-                }
-              : (ctx.depth == 0 ? '•' : (ctx.depth == 1 ? '◦' : '▪'));
+          final label =
+              tag == 'ol'
+                  ? switch (type) {
+                    'a' => '${String.fromCharCode(96 + n)}.',
+                    'A' => '${String.fromCharCode(64 + n)}.',
+                    'i' => '${_roman(n).toLowerCase()}.',
+                    'I' => '${_roman(n)}.',
+                    _ => '$n.',
+                  }
+                  : (ctx.depth == 0 ? '•' : (ctx.depth == 1 ? '◦' : '▪'));
           n++;
-          out.add(RPara(
-            _trim(runs),
-            label: label,
-            labelStyle: style,
-            indentLeft: ctx.indent + 22,
-            firstLine: -16,
-            spaceAfter: 3,
-            line: 1.08,
-            markStyle: style,
-          ));
+          out.add(
+            RPara(
+              _trim(runs),
+              label: label,
+              labelStyle: style,
+              indentLeft: ctx.indent + 22,
+              firstLine: -16,
+              spaceAfter: 3,
+              line: 1.08,
+              markStyle: style,
+            ),
+          );
           for (final c in nested) {
-            _blocks(dom.Element.tag('div')..append(c.clone(true)), out, style,
-                _Ctx(indent: ctx.indent + 22, depth: ctx.depth + 1, tight: true, align: align));
+            _blocks(
+              dom.Element.tag('div')..append(c.clone(true)),
+              out,
+              style,
+              _Ctx(
+                indent: ctx.indent + 22,
+                depth: ctx.depth + 1,
+                tight: true,
+                align: align,
+              ),
+            );
           }
         }
         continue;
@@ -730,16 +920,26 @@ class HtmlRich {
       if (tag == 'blockquote') {
         flush();
         final inner = <RBlock>[];
-        _blocks(e, inner, style.copyWith(italic: true, color: style.color ?? 0x595959),
-            _Ctx(indent: ctx.indent + 18, depth: ctx.depth, align: align));
+        _blocks(
+          e,
+          inner,
+          style.copyWith(italic: true, color: style.color ?? 0x595959),
+          _Ctx(indent: ctx.indent + 18, depth: ctx.depth, align: align),
+        );
         for (final b in inner) {
           if (b is RPara) {
-            out.add(RPara(b.runs,
+            out.add(
+              RPara(
+                b.runs,
                 align: b.align,
                 indentLeft: b.indentLeft,
                 spaceAfter: b.spaceAfter,
-                borders: const RBorders(left: RBorder(width: 2.5, color: 0xBFBFBF, space: 8)),
-                markStyle: b.markStyle));
+                borders: const RBorders(
+                  left: RBorder(width: 2.5, color: 0xBFBFBF, space: 8),
+                ),
+                markStyle: b.markStyle,
+              ),
+            );
           } else {
             out.add(b);
           }
@@ -760,23 +960,37 @@ class HtmlRich {
         final bs = _styleOf(e, style);
         final bg = _color(css['background-color'] ?? css['background']);
         final before = out.length;
-        _blocks(e, out, bs, _Ctx(indent: ctx.indent + (_len(css['margin-left'] ?? css['padding-left'], bs.size) ?? 0).clamp(0.0, 200.0),
-            depth: ctx.depth, align: blockAlign ?? align, tight: ctx.tight));
+        _blocks(
+          e,
+          out,
+          bs,
+          _Ctx(
+            indent:
+                ctx.indent +
+                (_len(css['margin-left'] ?? css['padding-left'], bs.size) ?? 0)
+                    .clamp(0.0, 200.0),
+            depth: ctx.depth,
+            align: blockAlign ?? align,
+            tight: ctx.tight,
+          ),
+        );
         if (bg != null) {
           for (var k = before; k < out.length; k++) {
             final b = out[k];
             if (b is RPara && b.shading == null) {
-              out[k] = RPara(b.runs,
-                  align: b.align,
-                  indentLeft: b.indentLeft,
-                  firstLine: b.firstLine,
-                  spaceBefore: b.spaceBefore,
-                  spaceAfter: b.spaceAfter,
-                  label: b.label,
-                  labelStyle: b.labelStyle,
-                  heading: b.heading,
-                  shading: bg,
-                  markStyle: b.markStyle);
+              out[k] = RPara(
+                b.runs,
+                align: b.align,
+                indentLeft: b.indentLeft,
+                firstLine: b.firstLine,
+                spaceBefore: b.spaceBefore,
+                spaceAfter: b.spaceAfter,
+                label: b.label,
+                labelStyle: b.labelStyle,
+                heading: b.heading,
+                shading: bg,
+                markStyle: b.markStyle,
+              );
             }
           }
         }
@@ -790,10 +1004,14 @@ class HtmlRich {
 
   static List<RRun> _trim(List<RRun> runs) {
     final out = [...runs];
-    while (out.isNotEmpty && out.first.image == null && out.first.text.trim().isEmpty) {
+    while (out.isNotEmpty &&
+        out.first.image == null &&
+        out.first.text.trim().isEmpty) {
       out.removeAt(0);
     }
-    while (out.isNotEmpty && out.last.image == null && out.last.text.trim().isEmpty) {
+    while (out.isNotEmpty &&
+        out.last.image == null &&
+        out.last.text.trim().isEmpty) {
       out.removeLast();
     }
     if (out.isNotEmpty && out.first.image == null) {
@@ -802,7 +1020,12 @@ class HtmlRich {
     return out;
   }
 
-  void _inlineRuns(dom.Element e, List<RRun> out, RStyle style, {bool self = false}) {
+  void _inlineRuns(
+    dom.Element e,
+    List<RRun> out,
+    RStyle style, {
+    bool self = false,
+  }) {
     final st = self ? _styleOf(e, style) : style;
     for (final n in e.nodes) {
       if (n is dom.Text) {
@@ -872,7 +1095,10 @@ class HtmlRich {
           final m = b[i + 1];
           final len = b[i + 2] << 8 | b[i + 3];
           if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
-            return ((b[i + 7] << 8 | b[i + 8]).toDouble(), (b[i + 5] << 8 | b[i + 6]).toDouble());
+            return (
+              (b[i + 7] << 8 | b[i + 8]).toDouble(),
+              (b[i + 5] << 8 | b[i + 6]).toDouble(),
+            );
           }
           i += 2 + len;
         }
@@ -885,8 +1111,15 @@ class HtmlRich {
     final rows = <RRow>[];
     final border = int.tryParse(table.attributes['border'] ?? '') ?? 0;
     final tcss = _css(table);
-    final hasBorder = border > 0 || (tcss['border'] ?? '').contains(RegExp(r'\d'));
-    final bc = _color(RegExp(r'#[0-9a-fA-F]{3,6}|rgb\([^)]*\)').firstMatch(tcss['border'] ?? '')?.group(0)) ?? 0x808080;
+    final hasBorder =
+        border > 0 || (tcss['border'] ?? '').contains(RegExp(r'\d'));
+    final bc =
+        _color(
+          RegExp(
+            r'#[0-9a-fA-F]{3,6}|rgb\([^)]*\)',
+          ).firstMatch(tcss['border'] ?? '')?.group(0),
+        ) ??
+        0x808080;
     final trs = <dom.Element>[];
     void collect(dom.Element p) {
       for (final c in p.children) {
@@ -903,9 +1136,14 @@ class HtmlRich {
     for (final tr in trs) {
       final cells = <RCell>[];
       var col = 0;
-      final tds = tr.children.where((c) => c.localName == 'td' || c.localName == 'th').toList();
+      final tds =
+          tr.children
+              .where((c) => c.localName == 'td' || c.localName == 'th')
+              .toList();
       var ti = 0;
-      final rowBg = _color(_css(tr)['background-color'] ?? tr.attributes['bgcolor']);
+      final rowBg = _color(
+        _css(tr)['background-color'] ?? tr.attributes['bgcolor'],
+      );
       while (ti < tds.length || open.keys.any((k) => k >= col)) {
         if ((open[col] ?? 0) > 0) {
           final span = openSpan[col] ?? 1;
@@ -916,29 +1154,55 @@ class HtmlRich {
         }
         if (ti >= tds.length) break;
         final td = tds[ti++];
-        final cs = (int.tryParse(td.attributes['colspan'] ?? '') ?? 1).clamp(1, 50);
-        final rs = (int.tryParse(td.attributes['rowspan'] ?? '') ?? 1).clamp(1, 500);
+        final cs = (int.tryParse(td.attributes['colspan'] ?? '') ?? 1).clamp(
+          1,
+          50,
+        );
+        final rs = (int.tryParse(td.attributes['rowspan'] ?? '') ?? 1).clamp(
+          1,
+          500,
+        );
         final css = _css(td);
         final th = td.localName == 'th';
         final cellStyle = _styleOf(td, th ? style.copyWith(bold: true) : style);
         final blocks = <RBlock>[];
-        _blocks(td, blocks, cellStyle, _Ctx(tight: true, align: th ? 'center' : 'left'));
-        final fill = _color(css['background-color'] ?? css['background'] ?? td.attributes['bgcolor']) ?? rowBg;
-        final b = hasBorder || css.containsKey('border') ? RBorder(width: 0.5, color: bc) : null;
-        cells.add(RCell(
-          blocks.isEmpty ? [RPara(const [], markStyle: cellStyle)] : blocks,
-          span: cs,
-          vMerge: rs > 1 ? 'restart' : null,
-          fill: fill,
-          borders: b == null ? RBorders.none : RBorders(top: b, left: b, bottom: b, right: b),
-          vAlign: switch ((css['vertical-align'] ?? td.attributes['valign'])?.toLowerCase()) {
-            'middle' => 'center',
-            'bottom' => 'bottom',
-            _ => 'top',
-          },
-          padTop: 2,
-          padBottom: 2,
-        ));
+        _blocks(
+          td,
+          blocks,
+          cellStyle,
+          _Ctx(tight: true, align: th ? 'center' : 'left'),
+        );
+        final fill =
+            _color(
+              css['background-color'] ??
+                  css['background'] ??
+                  td.attributes['bgcolor'],
+            ) ??
+            rowBg;
+        final b =
+            hasBorder || css.containsKey('border')
+                ? RBorder(width: 0.5, color: bc)
+                : null;
+        cells.add(
+          RCell(
+            blocks.isEmpty ? [RPara(const [], markStyle: cellStyle)] : blocks,
+            span: cs,
+            vMerge: rs > 1 ? 'restart' : null,
+            fill: fill,
+            borders:
+                b == null
+                    ? RBorders.none
+                    : RBorders(top: b, left: b, bottom: b, right: b),
+            vAlign: switch ((css['vertical-align'] ?? td.attributes['valign'])
+                ?.toLowerCase()) {
+              'middle' => 'center',
+              'bottom' => 'bottom',
+              _ => 'top',
+            },
+            padTop: 2,
+            padBottom: 2,
+          ),
+        );
         if (rs > 1) {
           open[col] = rs - 1;
           openSpan[col] = cs;
@@ -949,13 +1213,28 @@ class HtmlRich {
     }
     final width = table.attributes['width'] ?? tcss['width'];
     double? pct;
-    if (width != null && width.endsWith('%')) pct = (double.tryParse(width.replaceAll('%', '')) ?? 100) / 100;
+    if (width != null && width.endsWith('%'))
+      pct = (double.tryParse(width.replaceAll('%', '')) ?? 100) / 100;
     return RTable(const [], rows, widthPct: pct ?? 1.0);
   }
 
   static String _roman(int n) {
     const v = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
-    const s = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'];
+    const s = [
+      'M',
+      'CM',
+      'D',
+      'CD',
+      'C',
+      'XC',
+      'L',
+      'XL',
+      'X',
+      'IX',
+      'V',
+      'IV',
+      'I',
+    ];
     final b = StringBuffer();
     var x = n;
     for (var i = 0; i < v.length; i++) {
@@ -973,5 +1252,10 @@ class _Ctx {
   final int depth;
   final bool tight;
   final String align;
-  const _Ctx({this.indent = 0, this.depth = 0, this.tight = false, this.align = 'left'});
+  const _Ctx({
+    this.indent = 0,
+    this.depth = 0,
+    this.tight = false,
+    this.align = 'left',
+  });
 }

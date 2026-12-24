@@ -25,9 +25,7 @@ abstract class FirstOpenAds {
 
   /// Shows the onboarding interstitial, waiting up to [maxWait] for it to
   /// load. True when it was shown.
-  Future<bool> showOnboardingInterstitial({
-    Duration maxWait = Duration.zero,
-  });
+  Future<bool> showOnboardingInterstitial({Duration maxWait = Duration.zero});
 }
 
 /// What the splash and onboarding do with [FirstOpenAds]: every step is
@@ -56,9 +54,7 @@ class FirstOpenAdFlow {
   }) async {
     if (ads != null) {
       try {
-        await ads
-            .coldStart(maxWait: loadWait, firstOpen: true)
-            .timeout(cap);
+        await ads.coldStart(maxWait: loadWait, firstOpen: true).timeout(cap);
       } catch (e) {
         debugPrint('First-open app-open ad: $e');
       }
