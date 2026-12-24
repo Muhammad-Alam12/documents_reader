@@ -21,11 +21,6 @@
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}"/>
-        <!-- Ask Google Play services to download ML Kit's Latin OCR model at
-             install, since it is no longer bundled in the APK. -->
-        <meta-data
-            android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="ocr"/>
         <!-- singleTask: a file opened from another app goes to the one
              running DocuAI (onNewIntent) instead of a second copy of the
              app with its own engine writing the same library. -->

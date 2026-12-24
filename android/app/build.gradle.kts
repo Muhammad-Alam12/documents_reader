@@ -94,19 +94,11 @@ android {
     }
 }
 
-// On-device OCR uses the Google Play services copy of ML Kit's Latin text
-// model instead of bundling its own 11 MB native pipeline and models in the
-// APK. Same com.google.mlkit.vision.text API, so the plugin works unchanged.
-// Play services downloads the model at install (see the
-// com.google.mlkit.vision.DEPENDENCIES meta-data in AndroidManifest.xml);
-// until it is ready, OcrService falls back to AI reading.
-configurations.all {
-    exclude(group = "com.google.mlkit", module = "text-recognition")
-}
-
-dependencies {
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
-}
+// On-device OCR uses ML Kit's bundled Latin model (the plugin's own
+// com.google.mlkit:text-recognition), so scanned PDFs are read offline at
+// once, also on phones without Google Play services. The Play services copy
+// failed with "Waiting for the text optional module to be downloaded" until
+// Play had fetched the model (v1.0.19).
 
 kotlin {
     compilerOptions {

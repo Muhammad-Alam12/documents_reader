@@ -166,7 +166,7 @@ class LayoutModel {
         final n = await outs[outNames[1]]!.asFlattenedList();
         if (n.isNotEmpty) count = (n.first as num).toInt();
       }
-      return decode(
+      final boxes = decode(
         flat,
         count,
         imageWidth: w,
@@ -174,6 +174,12 @@ class LayoutModel {
         pageWidth: pageWidth,
         pageHeight: pageHeight,
       );
+      debugPrint(
+        'Layout model: ${flat.length ~/ 6} raw, count $count, '
+        '${boxes.length} kept (${boxes.map((b) => b.label).join(',')}) '
+        'image ${w}x$h page ${pageWidth.round()}x${pageHeight.round()}',
+      );
+      return boxes;
     } catch (e) {
       debugPrint('Layout model failed on a page: $e');
       return null;
