@@ -1,0 +1,9 @@
+api INFO 34
+screen:home PASS 
+launch INFO done
+convert:pw-columns.pdf PASS 
+view:pw-columns.pdf PASS 
+convert:pw-scanned.pdf PASS 
+view:pw-scanned.pdf PASS 
+convert:pw-simple.pdf PASS 
+view:pw-simple.pdf PASS 
