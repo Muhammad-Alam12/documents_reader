@@ -217,10 +217,14 @@ class HomeView extends GetView<HomeController> {
                         style: FilledButton.styleFrom(
                           backgroundColor: t.onHero,
                           foregroundColor: t.heroStart,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
                         onPressed: controller.import,
                         icon: const Icon(AppIcons.import, size: 20),
-                        label: const Text('Import'),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Import', maxLines: 1, softWrap: false),
+                        ),
                       ),
                     ),
                   ),
@@ -233,11 +237,15 @@ class HomeView extends GetView<HomeController> {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: t.onHero,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           side: BorderSide(color: t.onHeroMuted, width: 1.2),
                         ),
                         onPressed: controller.goScan,
                         icon: const Icon(AppIcons.scanSelected, size: 20),
-                        label: const Text('Scan'),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Scan', maxLines: 1, softWrap: false),
+                        ),
                       ),
                     ),
                   ),
