@@ -58,7 +58,7 @@ void main() {
       await h.waitFor(() => Get.currentRoute == '/reader', what: 'reader');
       await h.home();
       await h.shot('home_$mode');
-      await h.tab('Documents');
+      await h.tab('Files');
       await h.shot('documents_$mode');
       await h.tab('Settings');
       await h.shot('settings_$mode');

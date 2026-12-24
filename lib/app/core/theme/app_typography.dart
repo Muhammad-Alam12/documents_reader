@@ -34,7 +34,7 @@ class AppType {
         height: 1.25,
         letterSpacing: -0.3,
       ),
-      // Home headline ("Your documents, understood.").
+      // Home headline ("What are we reading today?").
       headlineSmall: heavy.copyWith(
         fontSize: 24,
         height: 1.25,

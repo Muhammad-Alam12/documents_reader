@@ -93,7 +93,7 @@ void main() {
     final g = r.docs.firstWhere((d) => d.name == 'Guide.pdf');
     expect(g.isFavorite, isTrue);
     expect(g.bookmarks, [2]);
-    await h.tab('Documents');
+    await h.tab('Files');
     expect(find.text('Guide.pdf'), findsWidgets);
 
     // ---- restart 2: GetStorage mirror lost (the v1.0.3 failure mode).

@@ -316,7 +316,7 @@ wait_open sample.xlsx 299-send-sample.xlsx && result "intent-send:sample.xlsx" P
 
 # ------------------------------------------------- 4. the rest of the app
 go_home
-tap 'Documents.*Tab 2 of 5'; sleep 3; shot 30-documents
+tap '(Documents|Files).*Tab 2 of 5'; sleep 3; shot 30-documents
 has 30-documents '^Sheets$' && has 30-documents 'sample' && result "screen:documents" PASS \
   || result "screen:documents" FAIL "filters or files missing"
 tap 'Sheets'; sleep 2; shot 30b-documents-sheets
@@ -405,7 +405,7 @@ adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity >/dev/null
 sleep 4; alive persist-relaunch
 wait_home 40-persist-home || true
-tap 'Documents.*Tab 2 of 5'; sleep 3; shot 41-persist-documents
+tap '(Documents|Files).*Tab 2 of 5'; sleep 3; shot 41-persist-documents
 # The list is longer than the screen: scroll through it and collect labels.
 cp "$LOG/41-persist-documents.xml" "$LOG/41-all.xml" 2>/dev/null || true
 for k in 1 2 3 4 5 6; do
@@ -591,7 +591,7 @@ alive after-new-screens
 # restart fails.
 open_sample_pdf() {  # <shot name>
   go_home
-  tap 'Documents.*Tab 2 of 5' || return 1
+  tap '(Documents|Files).*Tab 2 of 5' || return 1
   sleep 3
   tap '^PDF$' >/dev/null 2>&1 && sleep 2
   tap_scroll '^sample\.pdf' || return 1

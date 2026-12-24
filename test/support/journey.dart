@@ -108,7 +108,7 @@ Future<void> journey(WidgetTester t, Cfg cfg, {required bool dark}) async {
     h.fail('home empty hint missing');
   }
   await h.shot('01_home_empty');
-  await h.tab('Documents');
+  await h.tab('Files');
   if (!await h.seeText('No documents yet')) {
     h.fail('documents empty state missing');
   }
@@ -276,7 +276,7 @@ Future<void> journey(WidgetTester t, Cfg cfg, {required bool dark}) async {
         ContentFile('virus.exe', Uint8List.fromList([1, 2, 3])),
         ContentFile('empty.txt', Uint8List(0)),
       ];
-  await h.tab('Documents');
+  await h.tab('Files');
   await h.tapText('Import file', rounds: 4);
   await h.waitFor(() => repo.docs.length >= 6, what: 'multi import');
   // The summary toast follows the last file's index write.
@@ -483,7 +483,7 @@ Future<void> journey(WidgetTester t, Cfg cfg, {required bool dark}) async {
     rounds: 10,
   );
   await h.home();
-  await h.tab('Documents');
+  await h.tab('Files');
 
   // empty file
   await h.tapText('empty.txt', rounds: 10);
@@ -494,7 +494,7 @@ Future<void> journey(WidgetTester t, Cfg cfg, {required bool dark}) async {
   await h.home();
 
   // ---------------------------------------------------------- image viewer
-  await h.tab('Documents');
+  await h.tab('Files');
   await h.tapText('photo.png', rounds: 10);
   expectRoute(h, '/viewer');
   await h.shot('15_viewer_image');
@@ -510,7 +510,7 @@ Future<void> journey(WidgetTester t, Cfg cfg, {required bool dark}) async {
   await h.home();
 
   // --------------------------------------------------------------- reader
-  await h.tab('Documents');
+  await h.tab('Files');
   await h.tapText('report.pdf', rounds: 14);
   expectRoute(h, '/reader');
   if (!await h.seeText('Page 1 of 3')) h.fail('reader page indicator');
@@ -660,7 +660,7 @@ Future<void> journey(WidgetTester t, Cfg cfg, {required bool dark}) async {
 
   // -------------------------------------------------------------- summary
   await h.home();
-  await h.tab('Documents');
+  await h.tab('Files');
   await docAction(h, 'report.pdf', 'Summarize with AI');
   await consent(h);
   await h.settle(12);
@@ -706,7 +706,7 @@ Future<void> journey(WidgetTester t, Cfg cfg, {required bool dark}) async {
   await h.home();
 
   // ----------------------------------------------------------------- chat
-  await h.tab('Documents');
+  await h.tab('Files');
   await docAction(h, 'report.pdf', 'Chat with document');
   expectRoute(h, '/chat');
   await h.shot('26_chat_empty');

@@ -105,7 +105,7 @@ class AppTheme {
             fontSize: 12.5,
             color: s.contains(WidgetState.selected) ? t.ink : t.mutedOnTint,
             fontWeight: FontWeight.w500,
-            // Slightly tight so "Documents" stays on one line on 360dp
+            // Slightly tight so labels stay on one line on 320-360dp
             // phones at the 1.15× label cap.
             letterSpacing: -0.3,
           ),

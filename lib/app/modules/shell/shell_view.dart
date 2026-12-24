@@ -54,7 +54,7 @@ class ShellView extends GetView<ShellController> {
                 NavigationDestination(
                   icon: Icon(AppIcons.documents),
                   selectedIcon: Icon(AppIcons.documentsSelected),
-                  label: AppStrings.documents,
+                  label: AppStrings.files,
                 ),
                 NavigationDestination(
                   icon: Icon(AppIcons.scan),

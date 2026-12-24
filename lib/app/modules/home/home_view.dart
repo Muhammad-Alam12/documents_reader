@@ -8,6 +8,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/models/activity_item.dart';
 import '../../data/models/document_model.dart';
 import '../../routes/app_routes.dart';
+import '../../widgets/brand_mark.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/document_row.dart';
@@ -44,16 +45,16 @@ class HomeView extends GetView<HomeController> {
           return ListView(
             padding: pageInsets(context, top: AppSpace.l),
             children: [
-              Text(greeting, style: tt.bodyLarge!.copyWith(color: t.secondary)),
-              const SizedBox(height: AppSpace.xs),
+              _topBar(context, greeting),
+              const SizedBox(height: AppSpace.l),
               Semantics(
                 header: true,
                 child: Text(
-                  'Your documents, understood.',
+                  'What are we reading today?',
                   style: tt.headlineSmall,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
               TextField(
                 decoration: const InputDecoration(
                   prefixIcon: Icon(AppIcons.search),
@@ -74,16 +75,12 @@ class HomeView extends GetView<HomeController> {
                     style: tt.bodyMedium!.copyWith(color: t.secondary),
                   ),
                 ),
-              const SizedBox(height: AppSpace.xl),
-              HeroCard(
-                title: 'AI Assistant',
-                message:
-                    'Summaries, answers with page references, and '
-                    'translation, by the Groq AI service.',
-                action: HeroButton('Open', onPressed: controller.goAssistant),
-              ),
-              const SizedBox(height: 14),
-              _actions(t),
+              const SizedBox(height: AppSpace.l),
+              _startCard(context),
+              const SectionHeader('Tools'),
+              _tools(context),
+              const SizedBox(height: AppSpace.l),
+              _aiStrip(context),
               // Newest imports, scans, bills and converted files, opened or
               // not (Recently opened only lists files that were opened).
               if (added.isNotEmpty) ...[
@@ -150,67 +147,239 @@ class HomeView extends GetView<HomeController> {
     );
   }
 
-  /// Import, Scan, Translate, Image to text, PDF tools, Ask AI, Bill to
-  /// Excel and Convert.
-  Widget _actions(AppTokens t) => ActionGrid(
-    children: [
-      ActionCard(
-        icon: AppIcons.import,
-        label: 'Import',
-        sub: 'Any format',
-        onTap: controller.import,
+  /// Brand mark, app name and the greeting.
+  Widget _topBar(BuildContext context, String greeting) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        const BrandMark(size: 40),
+        const SizedBox(width: AppSpace.m),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'DocuAI',
+                style: tt.titleMedium!.copyWith(fontWeight: FontWeight.w800),
+              ),
+              Text(
+                greeting,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tt.bodySmall!.copyWith(color: t.secondary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The first step: bring a file in, or scan paper.
+  Widget _startCard(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: CustomPaint(
+        painter: _FoldPainter(t.heroStart, t.heroEnd, t.aiAccent),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Start with a file',
+                style: tt.titleLarge!.copyWith(
+                  color: t.onHero,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(right: 48),
+                child: Text(
+                  'Open any document from your phone, or scan paper '
+                  'with the camera.',
+                  style: tt.bodyMedium!.copyWith(color: t.onHeroMuted),
+                ),
+              ),
+              const SizedBox(height: AppSpace.l),
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      label: 'Import, Any format',
+                      excludeSemantics: true,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: t.onHero,
+                          foregroundColor: t.heroStart,
+                        ),
+                        onPressed: controller.import,
+                        icon: const Icon(AppIcons.import, size: 20),
+                        label: const Text('Import'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.m),
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      label: 'Scan, Camera',
+                      excludeSemantics: true,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: t.onHero,
+                          side: BorderSide(color: t.onHeroMuted, width: 1.2),
+                        ),
+                        onPressed: controller.goScan,
+                        icon: const Icon(AppIcons.scanSelected, size: 20),
+                        label: const Text('Scan'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
-      ActionCard(
-        icon: AppIcons.scanSelected,
-        label: 'Scan',
-        sub: 'Camera',
-        onTap: controller.goScan,
-        color: t.aiInk,
+    );
+  }
+
+  /// Convert, PDF tools, Translate, Image to text, Bill to Excel, Ask AI.
+  Widget _tools(BuildContext context) {
+    final t = context.tokens;
+    final items = <(IconData, String, String, Color, VoidCallback)>[
+      (
+        Icons.sync_alt_rounded,
+        'Convert',
+        'Word, Excel, PDF…',
+        t.fileWord,
+        () => Get.toNamed(Routes.converter),
       ),
-      ActionCard(
-        icon: AppIcons.translate,
-        label: 'Translate',
-        sub: 'Text & docs',
-        onTap: () => Get.toNamed(Routes.translate),
-        color: t.fileWord,
+      (
+        Icons.handyman_rounded,
+        'PDF tools',
+        'Merge, split…',
+        t.filePdf,
+        () => Get.toNamed(Routes.tools),
       ),
-      ActionCard(
-        icon: AppIcons.ocr,
-        label: 'Image to text',
-        sub: 'Photo or scan',
-        onTap: controller.ocrImage,
-        color: t.fileImage,
+      (
+        AppIcons.translate,
+        'Translate',
+        'Text & docs',
+        t.signal,
+        () => Get.toNamed(Routes.translate),
       ),
-      ActionCard(
-        icon: Icons.handyman_rounded,
-        label: 'PDF tools',
-        sub: 'Merge, split…',
-        onTap: () => Get.toNamed(Routes.tools),
-        color: t.fileSlide,
+      (
+        AppIcons.ocr,
+        'Image to text',
+        'Photo or scan',
+        t.fileImage,
+        controller.ocrImage,
       ),
-      ActionCard(
-        icon: AppIcons.chat,
-        label: 'Ask AI',
-        sub: 'Chat with files',
-        onTap: controller.goAssistant,
-        color: t.signalPressed,
+      (
+        Icons.receipt_long_rounded,
+        'Bill to Excel',
+        'Scan a receipt',
+        t.fileSheet,
+        () => Get.toNamed(Routes.billScan),
       ),
-      ActionCard(
-        icon: Icons.receipt_long_rounded,
-        label: 'Bill to Excel',
-        sub: 'Scan a receipt',
-        onTap: () => Get.toNamed(Routes.billScan),
-        color: t.fileSheet,
+      (
+        AppIcons.chat,
+        'Ask AI',
+        'Chat with files',
+        t.aiInk,
+        controller.goAssistant,
       ),
-      ActionCard(
-        icon: Icons.sync_alt_rounded,
-        label: 'Convert',
-        sub: 'Word, Excel, PDF…',
-        onTap: () => Get.toNamed(Routes.converter),
-        color: t.fileWord,
+    ];
+    return LayoutBuilder(
+      builder: (context, c) {
+        final perRow = c.maxWidth >= 520 ? 6 : 3;
+        final w = (c.maxWidth - (perRow - 1) * 10) / perRow;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final it in items)
+              SizedBox(
+                width: w,
+                child: _ToolTile(
+                  icon: it.$1,
+                  label: it.$2,
+                  sub: it.$3,
+                  color: it.$4,
+                  onTap: it.$5,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// A quiet strip that opens the AI assistant.
+  Widget _aiStrip(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: 'AI Assistant, Open',
+      excludeSemantics: true,
+      child: Material(
+        color: t.aiTint,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: controller.goAssistant,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.l),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: t.aiAccent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.auto_awesome_rounded,
+                    color: Color(0xFF2B1A00),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'AI Assistant',
+                        style: tt.titleSmall!.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Summaries, answers with page references and '
+                        'translation.',
+                        style: tt.bodySmall!.copyWith(color: t.mutedOnTint),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.arrow_forward_rounded, color: t.aiInk),
+              ],
+            ),
+          ),
+        ),
       ),
-    ],
-  );
+    );
+  }
 
   /// Recently opened documents as a horizontal strip of cards.
   Widget _recentStrip(BuildContext context, List<DocumentModel> docs) {
@@ -351,4 +520,121 @@ class HomeView extends GetView<HomeController> {
       ),
     );
   }
+}
+
+/// One tool: a tinted rounded square with its icon, the name under it.
+class _ToolTile extends StatelessWidget {
+  const _ToolTile({
+    required this.icon,
+    required this.label,
+    required this.sub,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label, sub;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: '$label, $sub',
+      excludeSemantics: true,
+      child: Material(
+        color: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: t.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+            child: Column(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: color, size: 22),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: tt.labelMedium!.copyWith(
+                    color: t.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The start card's background: a deep ink gradient with a folded page
+/// corner at the top right and a saffron marker at the top edge.
+class _FoldPainter extends CustomPainter {
+  _FoldPainter(this.a, this.b, this.marker);
+  final Color a, b, marker;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.drawRect(
+      r,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [a, b],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(r),
+    );
+    const f = 44.0;
+    final w = size.width;
+    // The folded-over flap.
+    canvas.drawPath(
+      Path()
+        ..moveTo(w - f, 0)
+        ..lineTo(w - f, f)
+        ..lineTo(w, f)
+        ..close(),
+      Paint()..color = const Color(0x33FFFFFF),
+    );
+    // The cut corner shows the page behind as darker.
+    canvas.drawPath(
+      Path()
+        ..moveTo(w - f, 0)
+        ..lineTo(w, 0)
+        ..lineTo(w, f)
+        ..close(),
+      Paint()..color = const Color(0x40000000),
+    );
+    // Saffron marker under the title.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(20, 0, 36, 4),
+        const Radius.circular(2),
+      ),
+      Paint()..color = marker,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FoldPainter o) =>
+      o.a != a || o.b != b || o.marker != marker;
 }

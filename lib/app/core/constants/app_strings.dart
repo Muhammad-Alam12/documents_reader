@@ -3,6 +3,7 @@ class AppStrings {
   static const appName = 'DocuAI';
   static const home = 'Home';
   static const documents = 'Documents';
+  static const files = 'Files';
   static const scan = 'Scan';
   static const assistant = 'AI Assistant';
   static const settings = 'Settings';
